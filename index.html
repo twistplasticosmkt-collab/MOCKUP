@@ -186,7 +186,7 @@ function lum(h){ const [r,g,b]=hexRgb(h); return .299*r+.587*g+.114*b; }
 function tintaPadrao(item){
   if (item.padrao) return item.padrao;
   if (item.tipo === "opaco") return item.ink;
-  if (item.tipo === "fume" && lum(item.ink) > 200) return "#ffffff";
+  if (item.tipo === "fume") return "#ffffff";                         // garrafa colorida (fume): sempre branca
   return item.cap;
 }
 function modoCor(prod){
