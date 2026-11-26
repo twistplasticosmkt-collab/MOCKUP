@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de Mockup Twist</title>
+<script src="catalogo.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js"></script>
+<style>
+  :root{--az:#1d3f8f;--az2:#2856c7;--bg:#f3f4f7;--ln:#dfe2ea;--tx:#1d2230;--mut:#6b7385;--vm:#d8262e}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--tx);background:var(--bg)}
+  header{background:#fff;border-bottom:1px solid var(--ln);padding:12px 20px;display:flex;align-items:center;gap:12px}
+  header h1{font-size:17px;margin:0;color:var(--az)}
+  header span{color:var(--mut);font-size:13px}
+  .wrap{display:grid;grid-template-columns:440px 1fr;min-height:calc(100vh - 52px)}
+  aside{background:#fff;border-right:1px solid var(--ln);padding:16px;overflow:auto;max-height:calc(100vh - 52px)}
+  main{padding:18px;overflow:auto;max-height:calc(100vh - 52px)}
+  .bloco{border:1px solid var(--ln);border-radius:10px;padding:12px;margin-bottom:12px}
+  .bloco h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 8px}
+  label{display:flex;align-items:center;gap:6px;cursor:pointer;margin:4px 0}
+  input[type=text]{width:100%;padding:7px 9px;border:1px solid var(--ln);border-radius:7px;font:inherit}
+  select{padding:5px 6px;border-radius:6px;border:1px solid var(--ln);font:inherit;font-size:13px;background:#fff;max-width:100%}
+  .logos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .drop{border:2px dashed #b9c2d6;border-radius:10px;padding:10px;text-align:center;cursor:pointer;background:#fafbfd;min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative}
+  .drop.on{border-color:var(--az2);background:#eef3ff}
+  .drop b{font-size:13px}
+  .drop .xadrez{background:repeating-conic-gradient(#e6e8ee 0% 25%,#fff 0% 50%) 0/14px 14px;border-radius:6px;width:100%;height:58px;display:none;align-items:center;justify-content:center}
+  .drop .xadrez img{max-width:95%;max-height:52px}
+  .drop.tem .xadrez{display:flex}.drop.tem .dica{display:none}
+  .drop .tirar{position:absolute;top:4px;right:6px;border:0;background:none;color:var(--vm);font-size:16px;cursor:pointer;display:none}
+  .drop.tem .tirar{display:block}
+  .ajl{margin-top:6px;font-size:12px;color:var(--mut);display:grid;gap:4px}
+  .ajl .linha{justify-content:space-between}
+  .mut{color:var(--mut);font-size:12px}
+  .prod{border:1px solid var(--ln);border-radius:8px;margin:6px 0;overflow:hidden}
+  .prod>label{margin:0;padding:8px 10px;font-weight:600}
+  .prod.sel{border-color:var(--az2)}
+  .prod.sel>label{background:#eef3ff}
+  .cores{display:none;padding:8px 10px;border-top:1px solid var(--ln)}
+  .prod.sel .cores{display:block}
+  .opts{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:center;margin:4px 0 8px;font-size:12px;color:var(--mut)}
+  body.sem-l2 .so-l2, body.sem-tx .so-tx, body.so1 .so-mais{display:none !important}
+  .tab{display:grid;grid-template-columns:auto repeat(var(--ncol,1),1fr);gap:4px 6px;align-items:center;margin:4px 0;font-size:12px;color:var(--mut)}
+  .tab b{font-weight:600;color:var(--tx)}
+  .tab select{font-size:12px;padding:3px}
+  .rg{display:flex;flex-direction:column;align-items:stretch}.rg input{width:100%}.rg i{font-style:normal;font-size:11px;text-align:center}
+  .chips{display:flex;flex-wrap:wrap;gap:5px}
+  .chip{display:flex;align-items:center;gap:5px;border:1px solid var(--ln);border-radius:20px;padding:3px 8px 3px 4px;font-size:12px;cursor:pointer;user-select:none;background:#fff}
+  .chip.off{opacity:.4;text-decoration:line-through}
+  .chip .tp{width:16px;height:16px;border-radius:50%;border:1px solid #0003}
+  .chip .ink{width:14px;height:14px;border-radius:3px;border:1px solid #0004;position:relative;overflow:hidden}
+  .chip .ink input{position:absolute;inset:-6px;opacity:0;cursor:pointer}
+  .chip .ink.custom{outline:2px solid var(--vm);outline-offset:1px}
+  .mini{font-size:11px;color:var(--az2);cursor:pointer;background:none;border:0;padding:0;margin-right:10px}
+  .grupo{font-size:11px;color:var(--mut);margin:8px 0 4px}
+  .gerar{padding:11px 22px;border:0;border-radius:9px;background:var(--az);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+  .gerar:disabled{background:#9aa6c4;cursor:default}
+  .topo{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+  .topo .info{color:var(--mut)}
+  .paginas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .pg{background:#fff;border-radius:8px;box-shadow:0 1px 4px #0002;overflow:hidden;cursor:zoom-in}
+  .pg canvas{width:100%;display:block}
+  .pg div{font-size:12px;padding:6px 8px;color:var(--mut);border-top:1px solid var(--ln)}
+  .vazio{color:var(--mut);text-align:center;padding:60px 20px;border:2px dashed var(--ln);border-radius:12px}
+  .medidas{font-size:12px;margin:2px 0 6px;color:var(--az)}
+  #zoom{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+  #zoom canvas{max-height:96vh;max-width:96vw;background:#fff}
+  .linha{display:flex;gap:8px;align-items:center}
+  input[type=range]{flex:1}
+  .prep{font-size:11px;border:1px solid var(--az2);color:var(--az2);background:#fff;border-radius:6px;padding:3px 8px;margin-top:4px;cursor:pointer}
+  #modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:8}
+  #modal .box{background:#fff;border-radius:14px;width:min(900px,95vw);max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-columns:1fr 300px;gap:16px}
+  #modal h3{margin:0 0 6px;color:var(--az)}
+  #modal .vis{background:repeating-conic-gradient(#e6e8ee 0% 25%,#fff 0% 50%) 0/18px 18px;border-radius:10px;min-height:360px;display:flex;align-items:center;justify-content:center;padding:14px}
+  #modal .vis canvas{max-width:100%;max-height:60vh}
+  #modal .zoomv{background:#fff;border:1px solid var(--ln);border-radius:8px;margin-top:8px;height:140px;overflow:hidden;position:relative}
+  #modal .zoomv canvas{position:absolute;image-rendering:auto}
+  #modal .op{display:grid;gap:8px;align-content:start;font-size:13px}
+  #modal .op .grupo2{border:1px solid var(--ln);border-radius:8px;padding:8px}
+  #modal .usar{padding:10px;border:0;border-radius:8px;background:var(--az);color:#fff;font-weight:700;cursor:pointer}
+  @media(max-width:860px){.wrap{grid-template-columns:1fr}aside,main{max-height:none}}
+</style>
+</head>
+<body>
+<header><h1>Gerador de Mockup · Twist Plásticos</h1><span>arte 2D na medida da área de impressão → PDF</span></header>
+<div class="wrap">
+<aside>
+  <div class="bloco">
+    <h2>1 · Logos e texto</h2>
+    <div class="logos">
+      <div>
+        <div class="drop" id="drop0"><b>Logo 1</b><span class="dica mut">clique ou arraste</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span></div>
+        <button class="prep" data-n="0" style="display:none">Preparar logo 1</button>
+        <div class="ajl"><div class="linha">Orientação <select id="ori0"><option value="h">horizontal</option><option value="v">vertical</option><option value="hv">horiz. + vertical</option></select></div></div>
+      </div>
+      <div>
+        <div class="drop" id="drop1"><button class="tirar" title="Tirar a logo 2">✕</button><b>Logo 2 (opcional)</b><span class="dica mut">ex.: Instagram</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span></div>
+        <button class="prep" data-n="1" style="display:none">Preparar logo 2</button>
+        <div class="ajl so-l2"><div class="linha">Orientação <select id="ori1"><option value="h">horizontal</option><option value="v">vertical</option><option value="hv">horiz. + vertical</option></select></div></div>
+      </div>
+    </div>
+    <input type="file" id="arq" accept=".png,.jpg,.jpeg,.webp,.svg,image/*" hidden>
+    <div class="mut" style="margin-top:6px">PNG, JPG, WEBP ou SVG. Depois de enviar, abre o "Preparar logo" para limpar o fundo e deixar a logo nítida.</div>
+    <div style="margin-top:10px;border-top:1px solid var(--ln);padding-top:10px">
+      <b style="font-size:13px">Texto (opcional)</b> <span class="mut">Instagram, WhatsApp, telefone, site… uma linha por item</span>
+      <textarea id="texto" rows="2" placeholder="@suaacademia&#10;(47) 99999-9999" style="width:100%;margin-top:4px;padding:7px 9px;border:1px solid var(--ln);border-radius:7px;font:inherit;resize:vertical"></textarea>
+      <div class="linha" style="flex-wrap:wrap;margin-top:4px">
+        <select id="fonte"><option value="Arial">Arial</option><option value="Arial Black">Arial Black</option><option value="Verdana">Verdana</option><option value="Trebuchet MS">Trebuchet</option><option value="Georgia">Georgia</option><option value="Impact">Impact</option><option value="Courier New">Courier</option></select>
+        <label style="margin:0"><input type="checkbox" id="negrito" checked> negrito</label>
+        <span class="mut so-tx">Orientação</span><select id="ori2" class="so-tx"><option value="h">horizontal</option><option value="v">vertical</option><option value="hv">horiz. + vertical</option></select>
+      </div>
+    </div>
+    <div style="margin-top:10px;border-top:1px solid var(--ln);padding-top:10px;display:grid;gap:6px">
+      <div class="linha so-l2"><span class="mut" style="width:70px">Logo 2:</span><select id="modo2"><option value="verso">atrás (frente e verso)</option><option value="frente">na frente, junto com a logo 1</option></select></div>
+      <div class="linha so-tx"><span class="mut" style="width:70px">Texto:</span><select id="modoT"><option value="frente">na frente, junto com a logo</option><option value="verso">atrás (frente e verso)</option></select></div>
+      <div class="linha"><span class="mut" style="width:70px">Vertical:</span><select id="giro"><option value="anti">↺ lê de baixo p/ cima</option><option value="hor">↻ lê de cima p/ baixo</option></select></div>
+    </div>
+    <div class="mut" style="margin-top:6px">Tamanho e altura ficam no card de cada produto.</div>
+  </div>
+
+  <div class="bloco">
+    <h2>2 · Identificação</h2>
+    <input type="text" id="cliente" placeholder="Nome do cliente" style="margin-bottom:6px">
+    <input type="text" id="titulo" placeholder="Título do layout">
+    <div class="mut" style="margin-top:4px">Sai em todas as páginas: "Espelho layout", o cliente e a data de hoje (dá para editar).</div>
+  </div>
+
+  <div class="bloco">
+    <h2>3 · Cor da logo (padrão)</h2>
+    <label><input type="radio" name="modo" value="padrao" checked> Padrão Twist (cor da tampa / branca no fumê escuro)</label>
+    <label><input type="radio" name="modo" value="original"> Cor original da logo</label>
+    <label><input type="radio" name="modo" value="unica"> Uma cor só: <input type="color" id="corUnica" value="#000000"></label>
+    <div class="mut">Cada produto pode mudar a cor e o ajuste das logos dentro do card dele.</div>
+  </div>
+
+  <div class="bloco">
+    <h2>4 · Produtos e cores</h2>
+    <div id="produtos"></div>
+  </div>
+</aside>
+
+<main>
+  <div class="topo">
+    <button class="gerar" id="gerar" disabled>Baixar PDF</button>
+    <span class="info" id="status">Envie a logo e escolha um produto.</span>
+  </div>
+  <div id="paginas" class="paginas"></div>
+  <div id="vazio" class="vazio">A prévia das páginas aparece aqui.</div>
+</main>
+</div>
+<div id="zoom"></div>
+<div id="modal"><div class="box">
+  <div>
+    <h3 id="mTit">Preparar logo</h3>
+    <div class="vis"><canvas id="mCv"></canvas></div>
+    <div class="mut" style="margin-top:6px">Detalhe da borda (ampliado):</div>
+    <div class="zoomv"><canvas id="mZoom"></canvas></div>
+  </div>
+  <div class="op">
+    <div class="grupo2"><label><input type="checkbox" id="mFundo" checked> Tirar fundo branco/sólido</label></div>
+    <div class="grupo2"><b>Acabamento</b>
+      <label><input type="radio" name="mModo" value="melhorar" checked> Melhorar bordas (recomendado)</label>
+      <label><input type="radio" name="mModo" value="vetor"> Vetorizar aqui</label>
+      <div class="linha" style="padding-left:24px"><span class="mut">cores</span><select id="mCores"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></div>
+      <label><input type="radio" name="mModo" value="nada"> Usar como enviei</label>
+    </div>
+    <div class="grupo2 mut">Melhor qualidade de todas: vetorize no <a href="https://vectorizer.ai" target="_blank" rel="noopener">vectorizer.ai</a>, baixe em <b>SVG</b> e envie aqui:
+      <button class="prep" id="mSvg" style="display:block;margin-top:6px">Enviar SVG</button></div>
+    <div class="mut" id="mInfo"></div>
+    <button class="usar" id="mUsar">Usar esta logo</button>
+  </div>
+</div></div>
+
+<script>
+"use strict";
+{
+const A4W = 595.2756, A4H = 841.8898;
+const CAT = window.CATALOGO;
+const $ = s => document.querySelector(s);
+const est = { logos: [null, null, null], prods: {} };
+
+/* ---------- cores ---------- */
+function hexRgb(h){ h=h.replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+function lum(h){ const [r,g,b]=hexRgb(h); return .299*r+.587*g+.114*b; }
+function tintaPadrao(item){
+  if (item.padrao) return item.padrao;
+  if (item.tipo === "opaco") return item.ink;
+  if (item.tipo === "fume" && lum(item.ink) > 200) return "#ffffff";
+  return item.cap;
+}
+function modoCor(prod){
+  const st = est.prods[prod.chave];
+  if (st.cor !== "geral") return [st.cor, st.corUnica];
+  return [document.querySelector('input[name=modo]:checked').value, $('#corUnica').value];
+}
+function tintaDe(prod, item){
+  const [modo, unica] = modoCor(prod);
+  if (modo === "original") return null;
+  if (modo === "unica") return unica;
+  return est.prods[prod.chave].ink[item.id] || tintaPadrao(item);
+}
+function nomeModo(prod){
+  const [modo, unica] = modoCor(prod);
+  return modo === "original" ? "cor original da logo" : modo === "unica" ? "logo " + unica.toUpperCase() : "cor padrão Twist";
+}
+
+/* ---------- ajuste de cada elemento (0 = logo 1, 1 = logo 2, 2 = texto) ---------- */
+const NOME = ["logo 1", "logo 2", "texto"];
+const PADRAO_TAM = [90, 90, 70];
+function cfgLogo(prod, n){
+  const a = est.prods[prod.chave].aj[n];
+  return { ori: a.ori !== "geral" ? a.ori : $('#ori'+n).value, tam: a.tam / 100, pos: a.pos / 100 };
+}
+function oriList(prod, n){
+  const o = cfgLogo(prod, n).ori, g = $('#giro').value;
+  const H = ["0","horizontal"], V = [g,"vertical"];
+  return o === "h" ? [H] : o === "v" ? [V] : [H, V];
+}
+function combos(prod, ns){
+  let out = [[]];
+  for (const n of ns) out = out.flatMap(c => oriList(prod, n).map(([g, nm]) => c.concat([{n, giro:g, nm}])));
+  return out;
+}
+const descr = slots => slots.map(s => `${NOME[s.n]} ${s.nm}`).join(" + ");
+function tem(n){ return !!est.logos[n]; }
+function modoDe(prod, qual){
+  const st = est.prods[prod.chave];
+  if (qual === 1){
+    if (!tem(1)) return "nao";
+    const v = st.logo2 !== "geral" ? st.logo2 : prod.so1logo ? "opcoes" : $('#modo2').value;
+    return prod.so1logo && v === "verso" ? "opcoes" : v;
+  }
+  if (!tem(2)) return "nao";
+  const v = st.texto !== "geral" ? st.texto : $('#modoT').value;
+  return prod.so1logo && v === "verso" ? "frente" : v;
+}
+function faces(prod){
+  const st = est.prods[prod.chave], out = [];
+  if (prod.chave === "marmiteira"){
+    const t = tem(st.marm.tampa) ? st.marm.tampa : 0;
+    const ab = !st.aba ? -1 : tem(st.marm.aba) ? st.marm.aba : 0;
+    for (const sl of combos(prod, [t]))
+      out.push({ slots: sl, aba: ab >= 0 ? {n:ab, giro:"0"} : null, tag:"",
+        desc: `tampa: ${descr(sl)}` + (ab >= 0 ? ` · aba: ${NOME[ab]}` : "") });
+    return out;
+  }
+  const m2 = modoDe(prod, 1), mt = modoDe(prod, 2);
+  const textoFrente = mt === "frente" ? [2] : [];
+  if (m2 === "opcoes"){
+    for (const base of [0, 1]) for (const sl of combos(prod, [base, ...textoFrente]))
+      out.push({ slots: sl, tag:"", desc: `opção ${NOME[base]} · ${descr(sl)}` });
+    return out;
+  }
+  const frente = [0, ...(m2 === "frente" ? [1] : []), ...textoFrente];
+  const verso = [...(m2 === "verso" ? [1] : []), ...(mt === "verso" ? [2] : [])];
+  const tags = verso.length ? ["FRENTE", "VERSO"] : ["", ""];
+  for (const sl of combos(prod, frente)) out.push({ slots: sl, tag: tags[0], desc: (verso.length ? "frente · " : "") + descr(sl) });
+  if (verso.length) for (const sl of combos(prod, verso)) out.push({ slots: sl, tag: tags[1], desc: "verso · " + descr(sl) });
+  return out;
+}
+
+/* ---------- imagens ---------- */
+const cacheImg = {};
+function img(url){
+  if (!cacheImg[url]) cacheImg[url] = new Promise((ok, erro) => {
+    const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error("Falha ao abrir " + url)); i.src = url;
+  });
+  return cacheImg[url];
+}
+const asset = (prod, nome) => img(`assets/${prod.chave}/${nome}`);
+function novoCanvas(w, h){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+function ctx2d(c){ return c.getContext('2d', {willReadFrequently:true}); }
+
+/* ---------- tratamento da logo ---------- */
+const LADO = 3000;
+async function rasterizar(file){
+  const url = URL.createObjectURL(file);
+  const im = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error("Não consegui abrir esta imagem.")); i.src = url; });
+  const w = im.naturalWidth || 2000, h = im.naturalHeight || 2000;
+  const svg = /svg/i.test(file.type) || /\.svg$/i.test(file.name);
+  const k = (svg ? LADO : Math.min(LADO, Math.max(w, h))) / Math.max(w, h);
+  const c = novoCanvas(w * k, h * k), x = ctx2d(c);
+  x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+  return { canvas: c, svg, file, cfg: { fundo: true, modo: svg ? "nada" : "melhorar", cores: 2 } };
+}
+function copia(c){ const t = novoCanvas(c.width, c.height); ctx2d(t).drawImage(c, 0, 0); return t; }
+/* aumenta ate 3000 px e deixa a borda lisa e firme (efeito parecido com o vetor) */
+function melhorar(c){
+  let k = LADO / Math.max(c.width, c.height), atual = c;
+  while (k > 1.01){
+    const f = Math.min(2, k), t = novoCanvas(atual.width*f, atual.height*f), x = t.getContext('2d');
+    x.imageSmoothingQuality = 'high'; x.drawImage(atual, 0, 0, t.width, t.height); atual = t; k /= f;
+  }
+  const x = ctx2d(atual), id = x.getImageData(0,0,atual.width,atual.height), d = id.data;
+  for (let i=3;i<d.length;i+=4) d[i] = Math.max(0, Math.min(255, (d[i]-128)*2.4 + 128));
+  x.putImageData(id,0,0);
+  return atual;
+}
+async function vetorizar(c, cores){
+  if (!window.ImageTracer) throw new Error("O vetorizador não carregou (precisa de internet). Use 'Melhorar bordas' ou envie um SVG.");
+  const k = Math.min(1, 1400 / Math.max(c.width, c.height)), t = novoCanvas(c.width*k, c.height*k), x = ctx2d(t);
+  x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, t.width, t.height);
+  const svg = ImageTracer.imagedataToSVG(x.getImageData(0,0,t.width,t.height),
+    { numberofcolors: +cores + 1, colorsampling: 2, colorquantcycles: 4, ltres: 0.6, qtres: 0.6, pathomit: 10,
+      rightangleenhance: true, blurradius: 0, strokewidth: 0, linefilter: true, roundcoords: 2, viewbox: true, scale: 1 });
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  const im = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = url; });
+  const f = LADO / Math.max(t.width, t.height), o = novoCanvas(t.width*f, t.height*f);
+  ctx2d(o).drawImage(im, 0, 0, o.width, o.height);
+  return o;
+}
+async function processar(raw){
+  let c = copia(raw.canvas), fundoTirado = false;
+  if (raw.cfg.fundo && !temTransparencia(c)){ tirarFundo(c); fundoTirado = true; }
+  c = cortar(c);
+  if (!c) throw new Error("Não encontrei a arte na imagem (parece estar toda em branco).");
+  if (raw.cfg.modo === "melhorar") c = melhorar(c);
+  else if (raw.cfg.modo === "vetor") c = cortar(await vetorizar(c, raw.cfg.cores)) || c;
+  return { canvas: c, nome: raw.file.name, fundoTirado };
+}
+function temTransparencia(c){
+  const d = ctx2d(c).getImageData(0,0,c.width,c.height).data; let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) n++;
+  return n > 0.01 * c.width * c.height;
+}
+function tirarFundo(c){
+  const ctx = ctx2d(c), W = c.width, H = c.height, id = ctx.getImageData(0,0,W,H), d = id.data;
+  const R=[],G=[],B=[]; const am=(x,y)=>{const i=(y*W+x)*4;R.push(d[i]);G.push(d[i+1]);B.push(d[i+2]);};
+  for (let x=0;x<W;x+=3){ am(x,0); am(x,H-1); } for (let y=0;y<H;y+=3){ am(0,y); am(W-1,y); }
+  const med = a => a.sort((p,q)=>p-q)[a.length>>1]; const bg = [med(R),med(G),med(B)];
+  const dist = new Uint8Array(W*H);
+  for (let p=0,i=0;p<W*H;p++,i+=4) dist[p] = Math.max(Math.abs(d[i]-bg[0]),Math.abs(d[i+1]-bg[1]),Math.abs(d[i+2]-bg[2]));
+  const lig = new Uint8Array(W*H), fila = new Int32Array(W*H); let ini=0, fim=0;
+  const por = p => { if (!lig[p] && dist[p] <= 60){ lig[p]=1; fila[fim++]=p; } };
+  for (let x=0;x<W;x++){ por(x); por((H-1)*W+x); } for (let y=0;y<H;y++){ por(y*W); por(y*W+W-1); }
+  while (ini < fim){ const p = fila[ini++], x = p % W, y = (p / W) | 0;
+    if (x>0) por(p-1); if (x<W-1) por(p+1); if (y>0) por(p-W); if (y<H-1) por(p+W); }
+  for (let p=0,i=0;p<W*H;p++,i+=4){
+    if (!lig[p]) continue;
+    const v = dist[p], a = v<=10 ? 0 : (v-10)*255/50;
+    d[i+3] = Math.min(d[i+3], a);
+    if (a > 0){ const af = a/255; for (let k=0;k<3;k++) d[i+k] = Math.max(0,Math.min(255,(d[i+k]-bg[k]*(1-af))/af)); }
+  }
+  ctx.putImageData(id,0,0);
+}
+function cortar(c){
+  const d = ctx2d(c).getImageData(0,0,c.width,c.height).data, W=c.width, H=c.height;
+  let x0=W,y0=H,x1=-1,y1=-1;
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (d[(y*W+x)*4+3] > 8){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+  if (x1 < 0) return null;
+  const t = novoCanvas(x1-x0+1, y1-y0+1); ctx2d(t).drawImage(c, x0, y0, t.width, t.height, 0, 0, t.width, t.height);
+  return t;
+}
+const cacheVar = new Map();
+function variante(n, ink, giro){
+  const chave = n + "|" + (ink||"orig") + "|" + giro;
+  if (cacheVar.has(chave)) return cacheVar.get(chave);
+  const src = est.logos[n].canvas; let c = src;
+  if (ink){
+    c = novoCanvas(src.width, src.height);
+    const sd = ctx2d(src).getImageData(0,0,src.width,src.height), d = sd.data;
+    let tot=0, bran=0;
+    for (let i=0;i<d.length;i+=4) if (d[i+3]>128){ tot++; if (Math.min(d[i],d[i+1],d[i+2])>225) bran++; }
+    const logoBranca = tot && bran/tot > 0.85;
+    const [r,g,b] = hexRgb(ink);
+    for (let i=0;i<d.length;i+=4){
+      const cob = logoBranca ? 1 : Math.max(0, Math.min(1, (240 - Math.min(d[i],d[i+1],d[i+2])) / 40));
+      d[i+3] = d[i+3] * cob; d[i]=r; d[i+1]=g; d[i+2]=b;
+    }
+    ctx2d(c).putImageData(sd,0,0);
+  }
+  if (giro !== "0"){
+    const r = novoCanvas(c.height, c.width), x = r.getContext('2d');
+    if (giro === "anti"){ x.translate(0, r.height); x.rotate(-Math.PI/2); } else { x.translate(r.width, 0); x.rotate(Math.PI/2); }
+    x.drawImage(c, 0, 0); c = r;
+  }
+  cacheVar.set(chave, c); return c;
+}
+
+/* ---------- conta da posicao, sempre em cm (mockup e medidas usam a mesma) ---------- */
+function encaixar(aw, ah, iw, ih, f){ const k = Math.min(aw*f/iw, ah*f/ih); return [iw*k, ih*k]; }
+/* divide a area no sentido mais comprido, cada um com espaco proporcional ao seu tamanho */
+function vagas(w, h, pesos){
+  const n = pesos.length;
+  if (n < 2) return [[0,0,w,h]];
+  const g = 0.04, livre = 1 - g*(n-1), tot = pesos.reduce((a,b)=>a+b,0), out = [];
+  let p = 0;
+  for (const ps of pesos){ const t = livre*ps/tot; out.push(w >= h ? [w*p, 0, w*t, h] : [0, h*p, w, h*t]); p += t + g; }
+  return out;
+}
+function layoutCm(prod, slots, cm, fixo){
+  const cfg = slots.map(s => fixo || cfgLogo(prod, s.n));
+  return vagas(cm[0], cm[1], cfg.map(c => c.tam)).map(([vx,vy,vw,vh], j) => {
+    const {n, giro} = slots[j], b = variante(n, null, giro), c = cfg[j];
+    const [lw, lh] = encaixar(vw, vh, b.width, b.height, slots.length > 1 ? 0.92 : c.tam);
+    return { n, giro, x: vx + (vw-lw)/2, y: vy + (vh-lh)*c.pos, w: lw, h: lh, pos: c.pos };
+  });
+}
+function faceCanvas(lay, cm, ink, wpx, hpx){
+  const c = novoCanvas(wpx, hpx), x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+  const k = Math.min(wpx/cm[0], hpx/cm[1]), ox = (wpx - cm[0]*k)/2, oy = (hpx - cm[1]*k)/2;
+  for (const l of lay) x.drawImage(variante(l.n, ink, l.giro), ox + l.x*k, oy + l.y*k, l.w*k, l.h*k);
+  return c;
+}
+const ABA = { tam: 0.9, pos: 0.5 };
+
+function curvar(logo, larguraCorpo){
+  const w = logo.width, h = logo.height, r = larguraCorpo/2;
+  const meia = Math.min(w/2, r*0.98);
+  const wp = Math.max(2, Math.round(2 * r * Math.sin(meia/r)));
+  const out = novoCanvas(wp, h), x = out.getContext('2d');
+  const tiras = 64, u = xx => r * Math.asin(Math.max(-1, Math.min(1, (xx - wp/2)/r)));
+  const off = (w - 2*meia)/2;
+  for (let k=0;k<tiras;k++){
+    const xa = wp*k/tiras, xb = wp*(k+1)/tiras;
+    const sa = off + (u(xa)+meia), sb = off + (u(xb)+meia);
+    if (sb - sa > 0.01) x.drawImage(logo, sa, 0, sb-sa, h, xa, 0, xb-xa+0.6, h);
+  }
+  x.globalCompositeOperation = 'source-atop';
+  const g = x.createLinearGradient(0,0,wp,0);
+  for (let i=0;i<=10;i++){ const t=i/10, cs=Math.cos(Math.asin(Math.max(-1,Math.min(1,(t*wp-wp/2)/r)))); g.addColorStop(t, `rgba(0,0,0,${(0.22*(1-cs)).toFixed(3)})`); }
+  x.fillStyle = g; x.fillRect(0,0,wp,h);
+  return out;
+}
+
+/* ---------- paginas ---------- */
+/* desenha a arte na pagina; no PDF (artes = lista) ela vai separada, em alta resolucao (R) e sem perda */
+function logoNaArea(ctx, S, prod, item, lay, cm, area, k, off, curvo, artes, R){
+  let [ax, ay, aw, ah] = area;
+  ax = off[0] + ax*k; ay = off[1] + ay*k; aw *= k; ah *= k;
+  const Q = artes ? R : S;
+  let arte = faceCanvas(lay, cm, tintaDe(prod, item), aw*Q, ah*Q);
+  if (curvo) arte = curvar(arte, (item.corpo_w ? item.corpo_w*k : aw*1.08) * Q);
+  const x = (ax + aw/2) - arte.width/2/Q, y = (ay + ah/2) - arte.height/2/Q;
+  if (artes) artes.push({ c: arte, x, y, R });
+  else ctx.drawImage(arte, Math.round(x*S), Math.round(y*S));
+}
+function texto(ctx, S, txt, x, y, tam, cor, negrito){
+  ctx.fillStyle = cor; ctx.font = `${negrito?'bold ':''}${tam*S}px Arial, Helvetica, sans-serif`; ctx.textBaseline='alphabetic'; ctx.fillText(txt, x*S, y*S);
+}
+function etiqueta(ctx, c, S, txt){
+  ctx.font = `bold ${13*S}px Arial, Helvetica, sans-serif`;
+  const wPt = Math.ceil(ctx.measureText(txt).width/S) + 14, hPt = 20;
+  const y0 = 36, y1 = 330, W = Math.floor(A4W), H = y1 - y0;
+  const d = ctx.getImageData(0, Math.round(y0*S), c.width, Math.round(H*S)).data, cw = c.width;
+  const sum = new Int32Array((W+1)*(H+1));
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+    const i = (Math.min(Math.round((y+0.5)*S), Math.round(H*S)-1)*cw + Math.min(Math.round((x+0.5)*S), cw-1))*4;
+    const ocup = Math.min(d[i],d[i+1],d[i+2]) < 240 ? 1 : 0;
+    sum[(y+1)*(W+1)+x+1] = ocup + sum[y*(W+1)+x+1] + sum[(y+1)*(W+1)+x] - sum[y*(W+1)+x];
+  }
+  const vazio = (x,y) => { const m=4, a=x-m, b=y-m, e=x+wPt+m, f=y+hPt+m; if (a<0||b<0||e>W||f>H) return false;
+    return sum[f*(W+1)+e] - sum[b*(W+1)+e] - sum[f*(W+1)+a] + sum[b*(W+1)+a] === 0; };
+  let px = 26, py = 2;
+  busca: for (let y=4; y+hPt<H; y+=3) for (let x=W-30-wPt; x>=26; x-=4) if (vazio(x,y)){ px=x; py=y; break busca; }
+  py += y0;
+  ctx.fillStyle = 'rgb(226,38,46)'; ctx.beginPath(); ctx.roundRect(px*S, py*S, wPt*S, hPt*S, 4*S); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(txt, (px+wPt/2)*S, (py+hPt/2+0.5)*S); ctx.textAlign = 'left';
+}
+
+async function paginaCores(S, prod, pagina, ids, fc, info, R){
+  const artes = R ? [] : null;
+  const c = novoCanvas(A4W*S, A4H*S), ctx = ctx2d(c); ctx.imageSmoothingQuality = 'high';
+  const itens = Object.fromEntries(prod.cores.map(x=>[x.id,x]));
+  ctx.drawImage(await asset(prod, `p${pagina.n}_fundo.jpg`), 0, 0, c.width, c.height);
+  const pos = [];
+  if (ids.length === pagina.itens.length && !pagina.parcial){
+    for (const i of ids) pos.push([itens[i], itens[i].foto[0], itens[i].foto[1], 1]);
+  } else {
+    const [ex, ey, ew, eh] = pagina.espaco;
+    const fw = Math.max(...ids.map(i=>itens[i].foto[2])), fh = Math.max(...ids.map(i=>itens[i].foto[3]));
+    const n = ids.length;
+    let porLinha = Math.max(1, Math.min(n, Math.floor(ew/fw) || 1));
+    if (n > porLinha) porLinha = Math.ceil(n / Math.ceil(n/porLinha));
+    const linhas = Math.ceil(n/porLinha);
+    const k = Math.min(1.5, ew/(porLinha*fw), eh/(linhas*fh)), kf = k*0.97;
+    ids.forEach((i, j) => {
+      const it = itens[i], lin = Math.floor(j/porLinha), col = j % porLinha, naLinha = Math.min(porLinha, n - lin*porLinha);
+      const cx = ex + (ew - naLinha*fw*k)/2 + col*fw*k + fw*k/2, cy = ey + (eh - linhas*fh*k)/2 + lin*fh*k + fh*k/2;
+      pos.push([it, cx - it.foto[2]*kf/2, cy - it.foto[3]*kf/2, kf]);
+    });
+  }
+  ctx.globalCompositeOperation = 'multiply';
+  for (const [it, x0, y0, k] of pos){
+    const f = await asset(prod, `peca${it.id}.jpg`);
+    ctx.drawImage(f, Math.round(x0*S), Math.round(y0*S), Math.round(it.foto[2]*k*S), Math.round(it.foto[3]*k*S));
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  const lay = layoutCm(prod, fc.slots, prod.area_cm);
+  const layAba = fc.aba && prod.area2_cm ? layoutCm(prod, [fc.aba], prod.area2_cm, ABA) : null;
+  for (const [it, x0, y0, k] of pos){
+    const [fx, fy] = it.foto, rel = a => [a[0]-fx, a[1]-fy, a[2], a[3]];
+    logoNaArea(ctx, S, prod, it, lay, prod.area_cm, rel(it.area), k, [x0, y0], false, artes, R);   // logo plana, sem curvar
+    if (layAba && it.area2) logoNaArea(ctx, S, prod, it, layAba, prod.area2_cm, rel(it.area2), k, [x0, y0], false, artes, R);
+  }
+  if (fc.tag) etiqueta(ctx, c, S, fc.tag);
+  texto(ctx, S, info, 26, 786, 7.9, 'rgb(90,96,108)');
+  return R ? { bg: c, artes } : c;
+}
+
+function fmt(v){ return v.toFixed(1).replace('.', ','); }
+function textoMedidas(lay, nomes){
+  if (lay.length === 1 && Math.abs(lay[0].pos - 0.5) < 0.005 && !nomes) return `Arte: ${fmt(lay[0].w)} × ${fmt(lay[0].h)} cm`;
+  return lay.map(l => `${NOME[l.n][0].toUpperCase()+NOME[l.n].slice(1)}: ${fmt(l.w)} × ${fmt(l.h)} cm` + (Math.abs(l.pos - 0.5) < 0.005 ? "" : ` (a ${fmt(l.y)} cm do topo da área)`)).join("   ");
+}
+
+async function paginaMedidas(S, prod, fc, linhas, R){
+  const artes = R ? [] : null, Q = R || S;
+  const c = novoCanvas(A4W*S, A4H*S), ctx = ctx2d(c); ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(await asset(prod, 'medidas.jpg'), 0, 0, c.width, c.height);
+  const [mx, my, mw, mh] = prod.area_medida;
+  const am = ctx.getImageData(Math.round(mx*S), Math.round(my*S), Math.max(1, Math.round(mw*S)), Math.max(1, Math.round(mh*S))).data;
+  let soma = 0, qt = 0; for (let i=0;i<am.length;i+=64){ soma += .299*am[i]+.587*am[i+1]+.114*am[i+2]; qt++; }
+  const ink = qt && soma/qt < 120 ? "#ffffff" : "#000000";
+  const lay = layoutCm(prod, fc.slots, prod.area_cm);
+  const fPrin = faceCanvas(lay, prod.area_cm, ink, mw*Q, mh*Q);
+  if (artes) artes.push({ c: fPrin, x: mx, y: my, R }); else ctx.drawImage(fPrin, Math.round(mx*S), Math.round(my*S));
+  if (fc.aba && prod.area2_medida){
+    const la = layoutCm(prod, [fc.aba], prod.area2_cm, ABA);
+    prod.area2_medida.forEach(([ax,ay,aw,ah], j) => {
+      let f = faceCanvas(la, prod.area2_cm, ink, aw*Q, ah*Q);
+      if (j === 0){ const r = novoCanvas(f.width, f.height), x = r.getContext('2d'); x.translate(r.width, r.height); x.rotate(Math.PI); x.drawImage(f, 0, 0); f = r; }  // aba de cima: virada 180°
+      if (artes) artes.push({ c: f, x: ax, y: ay, R }); else ctx.drawImage(f, Math.round(ax*S), Math.round(ay*S));
+    });
+    linhas = linhas.concat([`Aba: ${NOME[fc.aba.n]} · ${fmt(la[0].w)} × ${fmt(la[0].h)} cm`]);
+  }
+  const txt = textoMedidas(lay, fc.slots.length > 1 || fc.slots[0].n > 0);
+  ctx.font = `bold ${(txt.length > 60 ? 8.6 : 10.8)*S}px Arial, Helvetica, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const tw = ctx.measureText(txt).width;
+  ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect((mx+mw/2)*S - tw/2 - 4*S, (my+mh+4)*S, tw + 8*S, 14.5*S);
+  ctx.fillStyle = 'rgb(0,107,163)'; ctx.fillText(txt, (mx+mw/2)*S, (my+mh+6)*S);
+  ctx.textAlign = 'left';
+  linhas.forEach((t, j) => texto(ctx, S, t, 30, 100 + j*12.2, 9, 'rgb(70,76,88)', j===0));
+  if (fc.tag) etiqueta(ctx, c, S, fc.tag);
+  return R ? { bg: c, artes } : c;
+}
+
+/* ---------- plano do PDF ---------- */
+function titulo(){ return $('#titulo').value.trim() || "Espelho layout"; }
+function plano(){
+  const out = [], tit = titulo();
+  for (const chave of Object.keys(CAT)){
+    const st = est.prods[chave]; if (!st.ativo) continue;
+    const prod = CAT[chave];
+    if (!prod.paginas.some(p => p.itens.some(i => st.cores.has(i)))) continue;
+    for (const fc of faces(prod)){
+      const info = [tit, prod.nome, fc.desc, nomeModo(prod)].join(" · ");
+      for (const pagina of prod.paginas){
+        const ids = pagina.itens.filter(i => st.cores.has(i)); if (!ids.length) continue;
+        out.push({ titulo: `${prod.nome} · ${pagina.titulo} · ${fc.desc}`, fazer: (S, R) => paginaCores(S, prod, pagina, ids, fc, info, R) });
+      }
+      out.push({ titulo: `${prod.nome} · Medidas · ${fc.desc}`, fazer: (S, R) => paginaMedidas(S, prod, fc, [tit, prod.nome, fc.desc], R) });
+    }
+  }
+  return out;
+}
+
+/* ---------- previa ---------- */
+let geracao = 0, timer = null;
+function agendar(){ clearTimeout(timer); timer = setTimeout(() => previa().catch(e => $('#status').textContent = "Erro: " + e.message), 250); }
+function resumoMedidas(){
+  for (const chave of Object.keys(CAT)){
+    const el = document.querySelector(`#med_${chave}`), prod = CAT[chave];
+    let t = `Área ${fmt(prod.area_cm[0])} × ${fmt(prod.area_cm[1])} cm`;
+    if (est.logos[0]) t += " → " + faces(prod).slice(0,4).map(fc => layoutCm(prod, fc.slots, prod.area_cm).map(l => `${NOME[l.n]} ${fmt(l.w)} × ${fmt(l.h)}`).join(" + ")).join(" | ") + " cm";
+    el.textContent = t;
+  }
+}
+async function previa(){
+  const minha = ++geracao, box = $('#paginas');
+  resumoMedidas();
+  const fim = msg => { box.innerHTML = ""; $('#vazio').style.display = ""; $('#status').textContent = msg; $('#gerar').disabled = true; };
+  if (!est.logos[0]) return fim("Envie a logo 1 para ver a prévia.");
+  const pl = plano();
+  if (!pl.length) return fim("Escolha um produto (com pelo menos uma cor).");
+  $('#vazio').style.display = "none"; $('#status').textContent = "Montando prévia…";
+  const prontas = [];
+  for (const p of pl){ const c = await p.fazer(0.75); if (minha !== geracao) return; prontas.push([p, c]); }
+  box.innerHTML = "";
+  prontas.forEach(([p, c], i) => {
+    const d = document.createElement('div'); d.className = 'pg'; d.appendChild(c);
+    const t = document.createElement('div'); t.textContent = `${i+1}. ${p.titulo}`; d.appendChild(t);
+    d.onclick = async () => { const z = $('#zoom'); z.innerHTML = ""; z.style.display = "flex"; z.appendChild(await p.fazer(3.2)); };
+    box.appendChild(d);
+  });
+  $('#status').textContent = `${pl.length} página(s) no PDF.`; $('#gerar').disabled = false;
+}
+$('#zoom').onclick = () => { $('#zoom').style.display = "none"; };
+
+/* ---------- PDF: fotos em JPEG + logos por cima, nitidas e sem perda (450 dpi) ---------- */
+function canvasJpeg(c, q){ return new Promise(ok => c.toBlob(b => b.arrayBuffer().then(a => ok(new Uint8Array(a))), 'image/jpeg', q)); }
+async function deflate(u8){
+  const s = new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+function aparar(c){
+  const d = ctx2d(c).getImageData(0,0,c.width,c.height).data, W=c.width, H=c.height;
+  let x0=W,y0=H,x1=-1,y1=-1;
+  for (let y=0;y<H;y++){ const o=y*W*4; for (let x=0;x<W;x++) if (d[o+x*4+3] > 0){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; y1=y; } }
+  if (x1 < 0) return null;
+  const t = novoCanvas(x1-x0+1, y1-y0+1); t.getContext('2d').drawImage(c, x0, y0, t.width, t.height, 0, 0, t.width, t.height);
+  return { c: t, dx: x0, dy: y0 };
+}
+/* onde a logo e transparente (ou quase), a cor por baixo vira a cor da logo mais proxima.
+   Sem isso o leitor de PDF mistura o preto do fundo com a borda ao suavizar e aparece um contorno escuro. */
+function sangrar(rgb, al, w, h){
+  const ok = new Uint8Array(w*h);
+  for (let p=0;p<w*h;p++) ok[p] = al[p] >= 200 ? 1 : 0;
+  const cor = (dst, src) => { rgb[dst*3]=rgb[src*3]; rgb[dst*3+1]=rgb[src*3+1]; rgb[dst*3+2]=rgb[src*3+2]; };
+  const feito = ok.slice();
+  for (let y=0;y<h;y++){                      // na linha: copia do vizinho mais proximo que tem cor
+    const o = y*w; let ult = -1;
+    for (let x=0;x<w;x++){ if (ok[o+x]) ult = o+x; else if (ult >= 0){ cor(o+x, ult); feito[o+x] = 2; } }
+    ult = -1;
+    for (let x=w-1;x>=0;x--){ if (ok[o+x]) ult = o+x; else if (ult >= 0 && (feito[o+x] === 0 || Math.abs(ult-(o+x)) < 3)){ cor(o+x, ult); feito[o+x] = 2; } }
+  }
+  for (let x=0;x<w;x++){                      // linhas vazias: copia da coluna
+    let ult = -1;
+    for (let y=0;y<h;y++){ const p=y*w+x; if (feito[p]) ult = p; else if (ult >= 0){ cor(p, ult); feito[p] = 2; } }
+    ult = -1;
+    for (let y=h-1;y>=0;y--){ const p=y*w+x; if (feito[p]) ult = p; else if (ult >= 0){ cor(p, ult); feito[p] = 2; } }
+  }
+}
+async function gerarPDF(){
+  const pl = plano(); if (!pl.length) return;
+  const btn = $('#gerar'); btn.disabled = true;
+  const enc = new TextEncoder(), partes = [], offs = []; let tam = 0, prox = 3;
+  const add = x => { const b = typeof x === "string" ? enc.encode(x) : x; partes.push(b); tam += b.length; };
+  const obj = (n, corpo) => { offs[n] = tam; add(`${n} 0 obj\n`); (Array.isArray(corpo) ? corpo : [corpo]).forEach(add); add(`\nendobj\n`); };
+  const stream = (n, dic, dados) => obj(n, [`<< ${dic} /Length ${dados.length} >>\nstream\n`, dados, `\nendstream`]);
+  add(new Uint8Array([37,80,68,70,45,49,46,52,10,37,226,227,207,211,10]));
+  const SB = 1653 / A4W, SA = 450 / 72, kids = [];
+  for (let i=0;i<pl.length;i++){
+    $('#status').textContent = `Gerando página ${i+1} de ${pl.length}…`;
+    const r = await pl[i].fazer(SB, SA);
+    const pn = prox++, cn = prox++, bn = prox++;
+    const jpg = await canvasJpeg(r.bg, 0.88);
+    stream(bn, `/Type /XObject /Subtype /Image /Width ${r.bg.width} /Height ${r.bg.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`, jpg);
+    let cont = `q ${A4W} 0 0 ${A4H} 0 0 cm /F Do Q\n`, xo = `/F ${bn} 0 R`, j = 0;
+    for (const a of r.artes){
+      const ap = aparar(a.c); if (!ap) continue;
+      const w = ap.c.width, h = ap.c.height, d = ctx2d(ap.c).getImageData(0,0,w,h).data;
+      const rgb = new Uint8Array(w*h*3), al = new Uint8Array(w*h);
+      for (let p=0,q=0;p<w*h;p++,q+=4){ rgb[p*3]=d[q]; rgb[p*3+1]=d[q+1]; rgb[p*3+2]=d[q+2]; al[p]=d[q+3]; }
+      sangrar(rgb, al, w, h);
+      const im = prox++, sm = prox++;
+      stream(sm, `/Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode`, await deflate(al));
+      stream(im, `/Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /SMask ${sm} 0 R`, await deflate(rgb));
+      const x = a.x + ap.dx/a.R, y = a.y + ap.dy/a.R, wp = w/a.R, hp = h/a.R;
+      cont += `q ${wp.toFixed(3)} 0 0 ${hp.toFixed(3)} ${x.toFixed(3)} ${(A4H - y - hp).toFixed(3)} cm /A${j} Do Q\n`; xo += ` /A${j} ${im} 0 R`; j++;
+    }
+    obj(pn, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4W} ${A4H}] /Resources << /XObject << ${xo} >> >> /Contents ${cn} 0 R >>`);
+    stream(cn, "", enc.encode(cont));
+    kids.push(`${pn} 0 R`);
+  }
+  obj(1, `<< /Type /Catalog /Pages 2 0 R >>`);
+  obj(2, `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`);
+  const xref = tam;
+  let x = `xref\n0 ${prox}\n0000000000 65535 f \n`;
+  for (let i=1;i<prox;i++) x += String(offs[i]).padStart(10,"0") + " 00000 n \n";
+  add(x + `trailer\n<< /Size ${prox} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  btn.disabled = false;
+  const nome = titulo().replace(/\//g, '-').replace(/[\\:*?"<>|]/g, '').trim() + ".pdf";
+  await salvar(new Blob(partes, {type: "application/pdf"}), nome);
+}
+let dl;
+async function salvar(blob, nomeArq){
+  const ok = msg => $('#status').textContent = msg;
+  if (window.claude && typeof window.claude.use === "function"){
+    if (dl === undefined) dl = await window.claude.use("downloads");
+    if (dl){
+      try { await dl.save({ filename: nomeArq, data: blob }); ok("PDF salvo: " + nomeArq); }
+      catch(e){
+        const c = e && e.code;
+        ok(c === "declined" ? "Download cancelado. Clique em Baixar PDF para tentar de novo."
+          : c === "rate_limited" ? "Aguarde um instante e clique de novo."
+          : "Não foi possível salvar aqui (" + (c || e) + "). Abra a página no navegador do computador.");
+      }
+      return;
+    }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nomeArq;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+  ok(`PDF pronto: ${nomeArq} (${(blob.size/1048576).toFixed(1)} MB)`);
+}
+$('#gerar').onclick = () => gerarPDF().catch(e => { $('#status').textContent = "Erro: " + e.message; $('#gerar').disabled = false; });
+
+/* ---------- produtos ---------- */
+const OPT_ORI = `<option value="geral">padrão</option><option value="h">horizontal</option><option value="v">vertical</option><option value="hv">horiz.+vert.</option>`;
+const OPT_EL = `<option value="0">logo 1</option><option value="1" class="so-l2">logo 2</option><option value="2" class="so-tx">texto</option>`;
+const CLS = ["", "so-l2", "so-tx"];
+/* esconde o que nao existe: sem logo 2 / sem texto, nada sobre eles aparece */
+function visibilidade(){
+  const b = document.body, l2 = tem(1), tx = tem(2);
+  b.classList.toggle('sem-l2', !l2); b.classList.toggle('sem-tx', !tx); b.classList.toggle('so1', !l2 && !tx);
+  b.style.setProperty('--ncol', 1 + (l2 ? 1 : 0) + (tx ? 1 : 0));
+  document.querySelectorAll('.tab').forEach(t => t.style.display = (l2 || tx) ? "" : "grid");
+}
+function montarProdutos(){
+  const box = $('#produtos');
+  for (const [chave, prod] of Object.entries(CAT)){
+    const st = est.prods[chave] = { ativo:false, cores:new Set(prod.cores.map(c=>c.id)), ink:{}, aba:true, cor:"geral", corUnica:"#000000", logo2:"geral",
+      texto:"geral", aj:[0,1,2].map(n => ({ori:"geral", tam:PADRAO_TAM[n], pos:50})), marm:{tampa:0, aba:0} };
+    const marm = chave === "marmiteira";
+    const d = document.createElement('div'); d.className = 'prod';
+    d.innerHTML = `<label><input type="checkbox" class="ativo"> ${prod.nome}</label>
+      <div class="cores">
+        <div class="opts">
+          <span>Cor da logo</span><span class="linha"><select class="cor"><option value="geral">padrão (lá em cima)</option><option value="padrao">padrão Twist</option><option value="original">cor original</option><option value="unica">uma cor só</option></select><input type="color" class="corU" value="#000000" style="display:none"></span>
+          ${marm ? `<span class="so-mais">Na tampa</span><select class="mt so-mais">${OPT_EL}</select><span class="so-mais">Na aba</span><select class="ma so-mais">${OPT_EL}</select>`
+          : `<span class="so-l2">Logo 2</span><select class="l2 so-l2"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option>${prod.so1logo ? `<option value="opcoes">como opção (cliente escolhe)</option>` : `<option value="verso">atrás (frente e verso)</option>`}<option value="frente">na frente, junto</option></select>
+             <span class="so-tx">Texto</span><select class="tx so-tx"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option><option value="frente">na frente, junto</option>${prod.so1logo ? "" : `<option value="verso">atrás</option>`}</select>`}
+        </div>
+        ${prod.area2_cm ? `<label><input type="checkbox" class="aba" checked> Logo na aba (${fmt(prod.area2_cm[0])} × ${fmt(prod.area2_cm[1])} cm)</label>` : ""}
+        <div class="tab"><span></span><b>Logo 1</b><b class="so-l2">Logo 2</b><b class="so-tx">Texto</b>
+          <span>Orientação</span>${[0,1,2].map(n => `<select class="${CLS[n]}" data-n="${n}" data-k="ori">${OPT_ORI}</select>`).join("")}
+          <span>Tamanho</span>${[0,1,2].map(n => `<span class="rg ${CLS[n]}"><input type="range" min="20" max="100" value="${PADRAO_TAM[n]}" data-n="${n}" data-k="tam"><i>${PADRAO_TAM[n]}%</i></span>`).join("")}
+          <span>Altura</span>${[0,1,2].map(n => `<span class="rg ${CLS[n]}"><input type="range" min="0" max="100" value="50" data-n="${n}" data-k="pos"><i>centro</i></span>`).join("")}
+        </div>
+        <div class="mut" style="margin:2px 0 6px">Tamanho = quanto da área ocupa. Altura: 0 = topo da área, 100 = parte mais baixa.</div>
+        <div class="medidas" id="med_${chave}"></div>
+        <div><button class="mini" data-a="todas">todas as cores</button><button class="mini" data-a="nenhuma">nenhuma</button></div>
+        <div class="lista"></div>
+      </div>`;
+    const lista = d.querySelector('.lista');
+    for (const pg of prod.paginas){
+      if (prod.paginas.length > 1){ const g = document.createElement('div'); g.className='grupo'; g.textContent = pg.titulo; lista.appendChild(g); }
+      const chips = document.createElement('div'); chips.className = 'chips'; lista.appendChild(chips);
+      for (const id of pg.itens){
+        const it = prod.cores.find(c=>c.id===id);
+        const ch = document.createElement('span'); ch.className = 'chip'; ch.dataset.id = id;
+        const tp = document.createElement('span'); tp.className = 'tp'; tp.style.background = it.tipo === 'cristal' ? it.cap : it.corpo;
+        const ink = document.createElement('span'); ink.className = 'ink'; ink.title = "Cor da logo nesta peça (clique para trocar, duplo clique volta ao padrão)";
+        const inp = document.createElement('input'); inp.type = 'color'; ink.appendChild(inp);
+        ch.append(tp, document.createTextNode(it.n), ink);
+        const pintar = () => { const v = st.ink[id] || tintaPadrao(it); ink.style.background = v; inp.value = v; ink.classList.toggle('custom', !!st.ink[id]); };
+        pintar();
+        inp.addEventListener('click', e => e.stopPropagation());
+        inp.addEventListener('input', () => { st.ink[id] = inp.value; pintar(); agendar(); });
+        ink.addEventListener('dblclick', e => { e.stopPropagation(); delete st.ink[id]; pintar(); agendar(); });
+        ch.addEventListener('click', () => { st.cores.has(id) ? st.cores.delete(id) : st.cores.add(id); ch.classList.toggle('off', !st.cores.has(id)); agendar(); });
+        chips.appendChild(ch);
+      }
+    }
+    d.querySelector('.ativo').addEventListener('change', e => { st.ativo = e.target.checked; d.classList.toggle('sel', st.ativo); agendar(); });
+    const corU = d.querySelector('.corU');
+    d.querySelector('.cor').addEventListener('change', e => { st.cor = e.target.value; corU.style.display = st.cor === "unica" ? "" : "none"; agendar(); });
+    corU.addEventListener('input', () => { st.corUnica = corU.value; agendar(); });
+    d.querySelector('.l2')?.addEventListener('change', e => { st.logo2 = e.target.value; agendar(); });
+    d.querySelector('.mt')?.addEventListener('change', e => { st.marm.tampa = +e.target.value; agendar(); });
+    d.querySelector('.ma')?.addEventListener('change', e => { st.marm.aba = +e.target.value; agendar(); });
+    d.querySelector('.tx')?.addEventListener('change', e => { st.texto = e.target.value; agendar(); });
+    d.querySelector('.aba')?.addEventListener('change', e => { st.aba = e.target.checked; agendar(); });
+    d.querySelectorAll('.tab [data-k]').forEach(el => el.addEventListener('input', () => {
+      const a = st.aj[+el.dataset.n], k = el.dataset.k;
+      if (k === "ori") a.ori = el.value;
+      else { a[k] = +el.value; const v = a[k]; el.nextElementSibling.textContent = k === "tam" ? v + "%" : v === 50 ? "centro" : v < 50 ? "↑ " + v : "↓ " + v; }
+      agendar();
+    }));
+    d.querySelectorAll('.mini').forEach(b => b.addEventListener('click', () => {
+      st.cores.clear(); if (b.dataset.a === "todas") prod.cores.forEach(c => st.cores.add(c.id));
+      d.querySelectorAll('.chip').forEach(ch => ch.classList.toggle('off', !st.cores.has(+ch.dataset.id))); agendar();
+    }));
+    box.appendChild(d);
+  }
+}
+
+/* ---------- logos, preparo e identificacao ---------- */
+const raw = [null, null];
+let alvo = 0, mN = 0, mRes = null;
+async function receber(file, n){
+  if (!file) return;
+  if (/pdf$/i.test(file.type) || /\.(pdf|ai|eps|cdr)$/i.test(file.name)){ $('#status').textContent = "Exporte a logo em PNG (fundo transparente) ou SVG."; return; }
+  $('#status').textContent = "Abrindo a logo…";
+  try { raw[n] = await rasterizar(file); abrirPreparo(n); }
+  catch(e){ $('#status').textContent = e.message; }
+}
+function abrirPreparo(n){
+  mN = n; const r = raw[n];
+  $('#mTit').textContent = `Preparar logo ${n+1}`;
+  $('#mFundo').checked = r.cfg.fundo;
+  document.querySelector(`input[name=mModo][value=${r.cfg.modo}]`).checked = true;
+  $('#mCores').value = String(r.cfg.cores);
+  $('#modal').style.display = "flex";
+  refazerPreparo();
+}
+let mGer = 0;
+async function refazerPreparo(){
+  const r = raw[mN], minha = ++mGer;
+  r.cfg = { fundo: $('#mFundo').checked, modo: document.querySelector('input[name=mModo]:checked').value, cores: +$('#mCores').value };
+  $('#mInfo').textContent = "Processando…"; $('#mUsar').disabled = true;
+  try {
+    const res = await processar(r); if (minha !== mGer) return;
+    mRes = res;
+    const cv = $('#mCv'), k = Math.min(1, 900 / Math.max(res.canvas.width, res.canvas.height));
+    cv.width = res.canvas.width*k; cv.height = res.canvas.height*k;
+    const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.clearRect(0,0,cv.width,cv.height); x.drawImage(res.canvas, 0, 0, cv.width, cv.height);
+    // detalhe: um pedaco da borda em tamanho real
+    const z = $('#mZoom'), box = z.parentElement; z.width = box.clientWidth; z.height = box.clientHeight;
+    const zx = z.getContext('2d'); zx.fillStyle = '#fff'; zx.fillRect(0,0,z.width,z.height);
+    const sw = z.width/2, sh = z.height/2, sx = Math.max(0, res.canvas.width*0.5 - sw/2), sy = Math.max(0, res.canvas.height*0.5 - sh/2);
+    zx.imageSmoothingEnabled = false; zx.drawImage(res.canvas, sx, sy, sw, sh, 0, 0, z.width, z.height);
+    $('#mInfo').textContent = `${res.canvas.width} × ${res.canvas.height} px` + (res.fundoTirado ? " · fundo removido" : "");
+  } catch(e){ $('#mInfo').textContent = e.message; mRes = null; }
+  $('#mUsar').disabled = !mRes;
+}
+['#mFundo', '#mCores'].forEach(id => $(id).addEventListener('input', refazerPreparo));
+document.querySelectorAll('input[name=mModo]').forEach(el => el.addEventListener('input', refazerPreparo));
+$('#mUsar').onclick = () => {
+  if (!mRes) return;
+  const n = mN; est.logos[n] = mRes; cacheVar.clear();
+  const dz = $('#drop'+n); dz.classList.add('tem');
+  dz.querySelector('img').src = mRes.canvas.toDataURL();
+  dz.querySelector('.nome').textContent = mRes.nome;
+  document.querySelector(`.prep[data-n="${n}"]`).style.display = "";
+  $('#modal').style.display = "none"; visibilidade(); agendar();
+};
+$('#modal').addEventListener('click', e => { if (e.target.id === "modal") $('#modal').style.display = "none"; });
+$('#mSvg').onclick = () => { alvo = mN; $('#arq').value = ""; $('#arq').click(); };
+document.querySelectorAll('.prep[data-n]').forEach(b => b.onclick = e => { e.stopPropagation(); const n = +b.dataset.n; if (raw[n]) abrirPreparo(n); });
+[0,1].forEach(n => {
+  const dz = $('#drop'+n);
+  dz.onclick = e => { if (e.target.closest('.tirar')) return; alvo = n; $('#arq').value = ""; $('#arq').click(); };
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('on'); };
+  dz.ondragleave = () => dz.classList.remove('on');
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove('on'); receber(e.dataTransfer.files[0], n); };
+  $('#ori'+n).addEventListener('input', agendar);
+});
+$('#drop1 .tirar').onclick = () => { est.logos[1] = null; raw[1] = null; cacheVar.clear(); $('#drop1').classList.remove('tem'); $('#drop1 .nome').textContent = ""; document.querySelector('.prep[data-n="1"]').style.display = "none"; visibilidade(); agendar(); };
+$('#arq').onchange = e => receber(e.target.files[0], alvo);
+
+const hoje = new Date().toLocaleDateString('pt-BR');
+let tituloManual = false;
+const autoTitulo = () => { if (!tituloManual) $('#titulo').value = ["Espelho layout", $('#cliente').value.trim(), hoje].filter(Boolean).join(" "); };
+$('#cliente').addEventListener('input', () => { autoTitulo(); agendar(); });
+$('#titulo').addEventListener('input', () => { tituloManual = $('#titulo').value.trim() !== ""; agendar(); });
+autoTitulo();
+
+/* texto vira uma "logo" desenhada (preta, recortada) e segue as mesmas regras de cor */
+function gerarTexto(){
+  const linhas = $('#texto').value.split('\n').map(t => t.trim()).filter(Boolean);
+  if (!linhas.length){ est.logos[2] = null; cacheVar.clear(); return; }
+  const tam = 320, fonte = `${$('#negrito').checked ? 'bold ' : ''}${tam}px "${$('#fonte').value}", Arial, sans-serif`;
+  const m = novoCanvas(10,10).getContext('2d'); m.font = fonte;
+  const w = Math.max(...linhas.map(l => m.measureText(l).width)) + 40, lh = tam * 1.2;
+  const c = novoCanvas(w, lh * linhas.length + 40), x = c.getContext('2d');
+  x.font = fonte; x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  linhas.forEach((l, i) => x.fillText(l, w/2, 20 + lh*(i+0.5)));
+  est.logos[2] = { canvas: cortar(c), nome: 'texto' }; cacheVar.clear();
+}
+['#texto', '#fonte', '#negrito'].forEach(id => $(id).addEventListener('input', () => { gerarTexto(); visibilidade(); agendar(); }));
+$('#ori2').addEventListener('input', agendar);
+
+document.querySelectorAll('input[name=modo], #corUnica, #giro, #modo2, #modoT').forEach(el => el.addEventListener('input', agendar));
+montarProdutos(); visibilidade(); resumoMedidas();
+}
+</script>
+</body>
+</html>
