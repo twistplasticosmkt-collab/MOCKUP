@@ -268,7 +268,20 @@ function img(url){
   });
   return cacheImg[url];
 }
-const asset = (prod, nome) => img(`assets/${prod.chave}/${nome}`);
+/* as imagens de cada produto ficam num arquivo so (imagens/<produto>.json), carregado na primeira vez que o produto e usado */
+const pacotes = {}, cacheAsset = {};
+function pacote(chave){
+  if (!pacotes[chave]) pacotes[chave] = fetch(`imagens/${chave}.json`).then(r => { if (!r.ok) throw new Error("Não achei as imagens de " + chave); return r.json(); });
+  return pacotes[chave];
+}
+function asset(prod, nome){
+  const k = prod.chave + "/" + nome;
+  if (!cacheAsset[k]) cacheAsset[k] = pacote(prod.chave).then(p => {
+    if (!p[nome]) throw new Error("Imagem não encontrada: " + k);
+    return new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error("Falha ao abrir " + k)); i.src = p[nome]; });
+  });
+  return cacheAsset[k];
+}
 function novoCanvas(w, h){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 function ctx2d(c){ return c.getContext('2d', {willReadFrequently:true}); }
 
