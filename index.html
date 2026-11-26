@@ -160,7 +160,6 @@
   <div class="op">
     <div class="grupo2"><label><input type="checkbox" id="mFundo" checked> Tirar fundo branco/sólido</label></div>
     <div class="grupo2"><b>Acabamento</b>
-      <label><input type="radio" name="mModo" value="vai"> Vetorizar no Vectorizer.AI (melhor qualidade)</label>
       <label><input type="radio" name="mModo" value="melhorar" checked> Melhorar bordas</label>
       <label><input type="radio" name="mModo" value="vetor"> Vetorizar aqui</label>
       <div class="linha" style="padding-left:24px"><span class="mut">cores</span><select id="mCores"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></div>
@@ -337,7 +336,14 @@ async function vetorizarAPI(c, raw){
         if (!r.ok){ let m = "Erro " + r.status; try { m = (await r.json()).erro || m; } catch(e){} throw new Error(m); }
         return r.text();
       })
-      .catch(e => { raw.vai[chave] = null; throw new Error(/Failed to fetch|NetworkError|404/.test(e.message) ? "O Vectorizer.AI só funciona no site hospedado (Vercel) com as chaves configuradas." : e.message); });
+      .catch(e => {
+        raw.vai[chave] = null;
+        let m = e.message;
+        if (/Failed to fetch|NetworkError|Load failed/.test(m)) m = "Não consegui falar com o servidor. O Vectorizer.AI só funciona no site da Vercel (não na versão do Claude).";
+        else if (/^Erro 404/.test(m)) m = "Erro 404: a função api/vetorizar não está no ar. Confira se a pasta api com o vetorizar.js está na raiz do repositório e espere o deploy.";
+        else if (/^Erro 405/.test(m)) m = "Erro 405: o site não reconheceu a função. Confira a pasta api no repositório e faça um Redeploy.";
+        throw new Error(m);
+      });
   }
   const svg = await raw.vai[chave];
   const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
@@ -836,7 +842,18 @@ async function refazerPreparo(){
     // detalhe: um pedaco da borda em tamanho real
     const z = $('#mZoom'), box = z.parentElement; z.width = box.clientWidth; z.height = box.clientHeight;
     const zx = z.getContext('2d'); zx.fillStyle = '#fff'; zx.fillRect(0,0,z.width,z.height);
-    const sw = z.width/2, sh = z.height/2, sx = Math.max(0, res.canvas.width*0.5 - sw/2), sy = Math.max(0, res.canvas.height*0.5 - sh/2);
+    const sw = z.width/2, sh = z.height/2;
+    // procura um ponto de borda (arte encostando no transparente) perto do centro, para o detalhe mostrar a borda
+    const mini = novoCanvas(200, 200 * res.canvas.height / res.canvas.width), mx = ctx2d(mini);
+    mx.drawImage(res.canvas, 0, 0, mini.width, mini.height);
+    const md = mx.getImageData(0, 0, mini.width, mini.height).data, mw = mini.width, mh = mini.height;
+    let bx = mw/2, by = mh/2, melhor = 1e9;
+    for (let y = 1; y < mh-1; y++) for (let x = 1; x < mw-1; x++){
+      const a = md[(y*mw+x)*4+3] > 128, b = md[(y*mw+x+1)*4+3] > 128;
+      if (a !== b){ const dd = (x-mw/2)**2 + (y-mh/2)**2; if (dd < melhor){ melhor = dd; bx = x; by = y; } }
+    }
+    const fx = res.canvas.width / mw;
+    const sx = Math.max(0, Math.min(res.canvas.width - sw, bx*fx - sw/2)), sy = Math.max(0, Math.min(res.canvas.height - sh, by*fx - sh/2));
     zx.imageSmoothingEnabled = false; zx.drawImage(res.canvas, sx, sy, sw, sh, 0, 0, z.width, z.height);
     $('#mInfo').textContent = `${res.canvas.width} × ${res.canvas.height} px` + (res.fundoTirado ? " · fundo removido" : "");
   } catch(e){ $('#mInfo').textContent = e.message; mRes = null; }
