@@ -160,12 +160,13 @@
   <div class="op">
     <div class="grupo2"><label><input type="checkbox" id="mFundo" checked> Tirar fundo branco/sólido</label></div>
     <div class="grupo2"><b>Acabamento</b>
-      <label><input type="radio" name="mModo" value="melhorar" checked> Melhorar bordas (recomendado)</label>
+      <label><input type="radio" name="mModo" value="vai"> Vetorizar no Vectorizer.AI (melhor qualidade)</label>
+      <label><input type="radio" name="mModo" value="melhorar" checked> Melhorar bordas</label>
       <label><input type="radio" name="mModo" value="vetor"> Vetorizar aqui</label>
       <div class="linha" style="padding-left:24px"><span class="mut">cores</span><select id="mCores"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option><option>8</option></select></div>
       <label><input type="radio" name="mModo" value="nada"> Usar como enviei</label>
     </div>
-    <div class="grupo2 mut">Melhor qualidade de todas: vetorize no <a href="https://vectorizer.ai" target="_blank" rel="noopener">vectorizer.ai</a>, baixe em <b>SVG</b> e envie aqui:
+    <div class="grupo2 mut">Já tem a logo em vetor? Envie o <b>SVG</b>:
       <button class="prep" id="mSvg" style="display:block;margin-top:6px">Enviar SVG</button></div>
     <div class="mut" id="mInfo"></div>
     <button class="usar" id="mUsar">Usar esta logo</button>
@@ -323,6 +324,28 @@ async function vetorizar(c, cores){
   ctx2d(o).drawImage(im, 0, 0, o.width, o.height);
   return o;
 }
+/* Vectorizer.AI pela funcao da Vercel (/api/vetorizar). Guarda o resultado para nao gastar credito de novo. */
+async function vetorizarAPI(c, raw){
+  const chave = raw.cfg.fundo ? "f" : "s";
+  raw.vai = raw.vai || {};
+  if (!raw.vai[chave]){
+    const k = Math.min(1, 2000 / Math.max(c.width, c.height)), t = novoCanvas(c.width*k, c.height*k);
+    const x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, t.width, t.height);
+    raw.vai[chave] = fetch('api/vetorizar', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imagem: t.toDataURL('image/png') }) })
+      .then(async r => {
+        if (!r.ok){ let m = "Erro " + r.status; try { m = (await r.json()).erro || m; } catch(e){} throw new Error(m); }
+        return r.text();
+      })
+      .catch(e => { raw.vai[chave] = null; throw new Error(/Failed to fetch|NetworkError|404/.test(e.message) ? "O Vectorizer.AI só funciona no site hospedado (Vercel) com as chaves configuradas." : e.message); });
+  }
+  const svg = await raw.vai[chave];
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  const im = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error("O SVG voltou com problema.")); i.src = url; });
+  const w = im.naturalWidth || c.width, h = im.naturalHeight || c.height, f = LADO / Math.max(w, h), o = novoCanvas(w*f, h*f);
+  ctx2d(o).drawImage(im, 0, 0, o.width, o.height);
+  return o;
+}
 async function processar(raw){
   let c = copia(raw.canvas), fundoTirado = false;
   if (raw.cfg.fundo && !temTransparencia(c)){ tirarFundo(c); fundoTirado = true; }
@@ -330,6 +353,7 @@ async function processar(raw){
   if (!c) throw new Error("Não encontrei a arte na imagem (parece estar toda em branco).");
   if (raw.cfg.modo === "melhorar") c = melhorar(c);
   else if (raw.cfg.modo === "vetor") c = cortar(await vetorizar(c, raw.cfg.cores)) || c;
+  else if (raw.cfg.modo === "vai"){ $('#mInfo').textContent = "Vetorizando no Vectorizer.AI…"; c = cortar(await vetorizarAPI(c, raw)) || c; }
   return { canvas: c, nome: raw.file.name, fundoTirado };
 }
 function temTransparencia(c){
