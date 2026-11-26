@@ -83,7 +83,7 @@
 </style>
 </head>
 <body>
-<header><h1>Gerador de Mockup · Twist Plásticos</h1><span>arte 2D na medida da área de impressão → PDF</span></header>
+<header><h1>Gerador de Mockup · Twist Plásticos</h1><span>arte 2D na medida da área de impressão → PDF</span><span style="flex:1"></span><a href="preparar.html" style="color:#2856c7;font-weight:600;text-decoration:none">Preparar / vetorizar logo →</a></header>
 <div class="wrap">
 <aside>
   <div class="bloco">
@@ -158,7 +158,15 @@
     <div class="zoomv"><canvas id="mZoom"></canvas></div>
   </div>
   <div class="op">
-    <div class="grupo2"><label><input type="checkbox" id="mFundo" checked> Tirar fundo branco/sólido</label></div>
+    <div class="grupo2"><label><input type="checkbox" id="mFundo" checked> Tirar o fundo</label>
+      <div class="linha"><span class="mut">sensibilidade</span><input type="range" id="mTol" min="20" max="220" value="60"><span class="mut" id="mTolV">60</span></div>
+      <div class="mut">Fundo escuro com brilho/sombra: aumente até o brilho sumir.</div></div>
+    <div class="grupo2"><b>Cor da arte</b>
+      <label><input type="radio" name="mCorArte" value="original" checked> Original</label>
+      <label><input type="radio" name="mCorArte" value="preto"> Toda preta (2D, sem degradê)</label>
+      <label><input type="radio" name="mCorArte" value="chapado"> Cores chapadas, sem degradê</label>
+      <div class="linha" style="padding-left:24px"><span class="mut">nº de cores</span><select id="mNcor"><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+    </div>
     <div class="grupo2"><b>Acabamento</b>
       <label><input type="radio" name="mModo" value="melhorar" checked> Melhorar bordas</label>
       <label><input type="radio" name="mModo" value="vetor"> Vetorizar aqui</label>
@@ -295,7 +303,7 @@ async function rasterizar(file){
   const k = (svg ? LADO : Math.min(LADO, Math.max(w, h))) / Math.max(w, h);
   const c = novoCanvas(w * k, h * k), x = ctx2d(c);
   x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
-  return { canvas: c, svg, file, cfg: { fundo: true, modo: svg ? "nada" : "melhorar", cores: 2 } };
+  return { canvas: c, svg, file, cfg: { fundo: true, tol: 60, cor: "original", ncor: 2, modo: svg ? "nada" : "melhorar", cores: 2 } };
 }
 function copia(c){ const t = novoCanvas(c.width, c.height); ctx2d(t).drawImage(c, 0, 0); return t; }
 /* aumenta ate 3000 px e deixa a borda lisa e firme (efeito parecido com o vetor) */
@@ -354,20 +362,94 @@ async function vetorizarAPI(c, raw){
 }
 async function processar(raw){
   let c = copia(raw.canvas), fundoTirado = false;
-  if (raw.cfg.fundo && !temTransparencia(c)){ tirarFundo(c); fundoTirado = true; }
+  if (raw.cfg.fundo && !temTransparencia(c)){ tirarFundo(c, raw.cfg.tol); fundoTirado = true; }
   c = cortar(c);
   if (!c) throw new Error("Não encontrei a arte na imagem (parece estar toda em branco).");
+  if (raw.cfg.cor !== "original"){ c = chapar(c, raw.cfg.cor, raw.cfg.ncor); c = cortar(c) || c; }
   if (raw.cfg.modo === "melhorar") c = melhorar(c);
   else if (raw.cfg.modo === "vetor") c = cortar(await vetorizar(c, raw.cfg.cores)) || c;
   else if (raw.cfg.modo === "vai"){ $('#mInfo').textContent = "Vetorizando no Vectorizer.AI…"; c = cortar(await vetorizarAPI(c, raw)) || c; }
   return { canvas: c, nome: raw.file.name, fundoTirado };
+}
+/* arte 2D para impressora digital: sem degrade.
+   "preto": silhueta preta chapada.  "chapado": as N cores principais, cada area numa cor lisa. */
+function chapar(src, modo, n){
+  const k = Math.min(1, (modo === "preto" ? 1800 : 1300) / Math.max(src.width, src.height));
+  const W = Math.max(1, Math.round(src.width*k)), H = Math.max(1, Math.round(src.height*k));
+  const base = novoCanvas(W, H), bx = ctx2d(base); bx.imageSmoothingQuality = 'high'; bx.drawImage(src, 0, 0, W, H);
+  // cores suavizadas (tira a textura/ruido antes de agrupar)
+  const suave = novoCanvas(W, H), sx = ctx2d(suave); sx.filter = modo === "preto" ? 'none' : 'blur(3px)'; sx.drawImage(base, 0, 0);
+  const d = bx.getImageData(0,0,W,H).data, ds = sx.getImageData(0,0,W,H).data;
+  const N = W*H, m = new Uint8Array(N);
+  for (let p=0;p<N;p++) m[p] = d[p*4+3] > 128 ? 1 : 0;
+  // tira pontinhos soltos (brilho, poeira)
+  const vis = new Int32Array(N).fill(-1), fila = new Int32Array(N), minimo = Math.max(10, N*0.00002);
+  for (let s0=0;s0<N;s0++){
+    if (!m[s0] || vis[s0] >= 0) continue;
+    let ini=0, fim=0; fila[fim++]=s0; vis[s0]=s0;
+    while (ini<fim){ const p=fila[ini++], x=p%W, y=(p/W)|0;
+      const viz = [x>0?p-1:-1, x<W-1?p+1:-1, y>0?p-W:-1, y<H-1?p+W:-1];
+      for (const q of viz) if (q>=0 && m[q] && vis[q]<0){ vis[q]=s0; fila[fim++]=q; } }
+    if (fim < minimo) for (let i=0;i<fim;i++) m[fila[i]] = 0;
+  }
+  const out = novoCanvas(W, H), ox = ctx2d(out), od = ox.createImageData(W, H), o = od.data;
+  if (modo === "preto"){
+    for (let p=0;p<N;p++){ o[p*4+3] = m[p] ? 255 : 0; }
+  } else {
+    // k-means nas cores da arte
+    // agrupa pela cor (tom e saturacao) e pouco pelo brilho: dourado claro e escuro viram um dourado so
+    const feat = (r,g,b) => { const Y=.299*r+.587*g+.114*b; return [Y*0.35, (b-Y)*0.564*1.6, (r-Y)*0.713*1.6]; };
+    const amostra = [], rgbA = [];
+    const passo = Math.max(1, Math.floor(N / 40000));
+    for (let p=0;p<N;p+=passo) if (m[p]){ amostra.push(feat(ds[p*4], ds[p*4+1], ds[p*4+2])); rgbA.push([ds[p*4], ds[p*4+1], ds[p*4+2]]); }
+    if (!amostra.length) return src;
+    const cent = [amostra[0].slice()];
+    while (cent.length < n){            // comeca pelas cores mais diferentes entre si
+      let melhor = null, md = -1;
+      for (const c of amostra){ let dm = 1e9; for (const q of cent){ const dd=(c[0]-q[0])**2+(c[1]-q[1])**2+(c[2]-q[2])**2; if (dd<dm) dm=dd; } if (dm>md){ md=dm; melhor=c; } }
+      cent.push(melhor.slice());
+    }
+    const perto = (r,g,b) => { let bi=0, bd=1e12; for (let j=0;j<cent.length;j++){ const q=cent[j], dd=(r-q[0])**2+(g-q[1])**2+(b-q[2])**2; if (dd<bd){ bd=dd; bi=j; } } return bi; };
+    for (let it=0; it<12; it++){
+      const soma = cent.map(() => [0,0,0,0]);
+      for (const c of amostra){ const j = perto(c[0],c[1],c[2]), s = soma[j]; s[0]+=c[0]; s[1]+=c[1]; s[2]+=c[2]; s[3]++; }
+      soma.forEach((s,j) => { if (s[3]) cent[j] = [s[0]/s[3], s[1]/s[3], s[2]/s[3]]; });
+    }
+    let lab = new Int8Array(N).fill(-1);
+    for (let p=0;p<N;p++) if (m[p]){ const f = feat(ds[p*4], ds[p*4+1], ds[p*4+2]); lab[p] = perto(f[0], f[1], f[2]); }
+    // cor de cada grupo = media das cores reais dele
+    const somaC = cent.map(() => [0,0,0,0]);
+    amostra.forEach((f, i) => { const j = perto(f[0], f[1], f[2]), s = somaC[j], c = rgbA[i]; s[0]+=c[0]; s[1]+=c[1]; s[2]+=c[2]; s[3]++; });
+    const corG = somaC.map(s => s[3] ? [s[0]/s[3], s[1]/s[3], s[2]/s[3]] : [0,0,0]);
+    const cont = new Int16Array(cent.length);
+    for (let pass=0; pass<3; pass++){   // filtro de maioria 7x7: areas lisas, sem salpicado
+      const nv = new Int8Array(lab);
+      for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+        const p=y*W+x; if (lab[p] < 0) continue;
+        cont.fill(0);
+        for (let dy=-3;dy<=3;dy++){ const yy=y+dy; if (yy<0||yy>=H) continue; for (let dx=-3;dx<=3;dx++){ const xx=x+dx; if (xx<0||xx>=W) continue; const l=lab[yy*W+xx]; if (l>=0) cont[l]++; } }
+        let bj=lab[p], bc=-1; for (let j=0;j<cont.length;j++) if (cont[j]>bc){ bc=cont[j]; bj=j; }
+        nv[p]=bj;
+      }
+      lab = nv;
+    }
+    for (let p=0;p<N;p++) if (m[p]){ const q = corG[lab[p]]; o[p*4]=Math.round(q[0]); o[p*4+1]=Math.round(q[1]); o[p*4+2]=Math.round(q[2]); o[p*4+3]=255; }
+  }
+  ox.putImageData(od, 0, 0);
+  // borda lisa: suaviza e endurece de novo o contorno
+  const liso = novoCanvas(W, H), lx = ctx2d(liso); lx.filter = 'blur(0.7px)'; lx.drawImage(out, 0, 0);
+  const ld = lx.getImageData(0,0,W,H), l = ld.data;
+  for (let p=0;p<N;p++){ const a = l[p*4+3]; l[p*4+3] = a > 128 ? 255 : (a > 90 ? (a-90)*6 : 0);
+    if (l[p*4+3]){ const i=p*4; if (modo === "preto"){ l[i]=l[i+1]=l[i+2]=0; } else if (o[i+3]){ l[i]=o[i]; l[i+1]=o[i+1]; l[i+2]=o[i+2]; } } }
+  lx.putImageData(ld, 0, 0);
+  return liso;
 }
 function temTransparencia(c){
   const d = ctx2d(c).getImageData(0,0,c.width,c.height).data; let n = 0;
   for (let i = 3; i < d.length; i += 4) if (d[i] < 250) n++;
   return n > 0.01 * c.width * c.height;
 }
-function tirarFundo(c){
+function tirarFundo(c, tol = 60){
   const ctx = ctx2d(c), W = c.width, H = c.height, id = ctx.getImageData(0,0,W,H), d = id.data;
   const R=[],G=[],B=[]; const am=(x,y)=>{const i=(y*W+x)*4;R.push(d[i]);G.push(d[i+1]);B.push(d[i+2]);};
   for (let x=0;x<W;x+=3){ am(x,0); am(x,H-1); } for (let y=0;y<H;y+=3){ am(0,y); am(W-1,y); }
@@ -375,13 +457,13 @@ function tirarFundo(c){
   const dist = new Uint8Array(W*H);
   for (let p=0,i=0;p<W*H;p++,i+=4) dist[p] = Math.max(Math.abs(d[i]-bg[0]),Math.abs(d[i+1]-bg[1]),Math.abs(d[i+2]-bg[2]));
   const lig = new Uint8Array(W*H), fila = new Int32Array(W*H); let ini=0, fim=0;
-  const por = p => { if (!lig[p] && dist[p] <= 60){ lig[p]=1; fila[fim++]=p; } };
+  const por = p => { if (!lig[p] && dist[p] <= tol){ lig[p]=1; fila[fim++]=p; } };
   for (let x=0;x<W;x++){ por(x); por((H-1)*W+x); } for (let y=0;y<H;y++){ por(y*W); por(y*W+W-1); }
   while (ini < fim){ const p = fila[ini++], x = p % W, y = (p / W) | 0;
     if (x>0) por(p-1); if (x<W-1) por(p+1); if (y>0) por(p-W); if (y<H-1) por(p+W); }
   for (let p=0,i=0;p<W*H;p++,i+=4){
-    if (!lig[p]) continue;
-    const v = dist[p], a = v<=10 ? 0 : (v-10)*255/50;
+    if (!lig[p] && dist[p] > tol*0.5) continue;      // fundo solto dentro da arte (ex.: miolo de icone vazado) tambem sai
+    const lo = tol/6, v = dist[p], a = v<=lo ? 0 : Math.min(255, (v-lo)*255/(tol-lo));
     d[i+3] = Math.min(d[i+3], a);
     if (a > 0){ const af = a/255; for (let k=0;k<3;k++) d[i+k] = Math.max(0,Math.min(255,(d[i+k]-bg[k]*(1-af))/af)); }
   }
@@ -511,13 +593,14 @@ async function paginaCores(S, prod, pagina, ids, fc, info, R){
   if (ids.length === pagina.itens.length && !pagina.parcial){
     for (const i of ids) pos.push([itens[i], itens[i].foto[0], itens[i].foto[1], 1]);
   } else {
-    const [ex, ey, ew, eh] = pagina.espaco;
+    // com menos cores, usa a area livre da pagina toda (do titulo ate o rodape), nao so a faixa original
+    const topo = pagina.topo ?? Math.min(pagina.espaco[1], 165), ex = 28, ey = topo, ew = A4W - 56, eh = 772 - topo;
     const fw = Math.max(...ids.map(i=>itens[i].foto[2])), fh = Math.max(...ids.map(i=>itens[i].foto[3]));
     const n = ids.length;
     let porLinha = Math.max(1, Math.min(n, Math.floor(ew/fw) || 1));
     if (n > porLinha) porLinha = Math.ceil(n / Math.ceil(n/porLinha));
     const linhas = Math.ceil(n/porLinha);
-    const k = Math.min(1.5, ew/(porLinha*fw), eh/(linhas*fh)), kf = k*0.97;
+    const k = Math.min(2.4, ew/(porLinha*fw), eh/(linhas*fh)), kf = k*0.97;
     ids.forEach((i, j) => {
       const it = itens[i], lin = Math.floor(j/porLinha), col = j % porLinha, naLinha = Math.min(porLinha, n - lin*porLinha);
       const cx = ex + (ew - naLinha*fw*k)/2 + col*fw*k + fw*k/2, cy = ey + (eh - linhas*fh*k)/2 + lin*fh*k + fh*k/2;
@@ -823,6 +906,9 @@ function abrirPreparo(n){
   mN = n; const r = raw[n];
   $('#mTit').textContent = `Preparar logo ${n+1}`;
   $('#mFundo').checked = r.cfg.fundo;
+  $('#mTol').value = r.cfg.tol; $('#mTolV').textContent = r.cfg.tol;
+  document.querySelector(`input[name=mCorArte][value=${r.cfg.cor}]`).checked = true;
+  $('#mNcor').value = String(r.cfg.ncor);
   document.querySelector(`input[name=mModo][value=${r.cfg.modo}]`).checked = true;
   $('#mCores').value = String(r.cfg.cores);
   $('#modal').style.display = "flex";
@@ -831,7 +917,8 @@ function abrirPreparo(n){
 let mGer = 0;
 async function refazerPreparo(){
   const r = raw[mN], minha = ++mGer;
-  r.cfg = { fundo: $('#mFundo').checked, modo: document.querySelector('input[name=mModo]:checked').value, cores: +$('#mCores').value };
+  r.cfg = { fundo: $('#mFundo').checked, tol: +$('#mTol').value, cor: document.querySelector('input[name=mCorArte]:checked').value, ncor: +$('#mNcor').value,
+            modo: document.querySelector('input[name=mModo]:checked').value, cores: +$('#mCores').value };
   $('#mInfo').textContent = "Processando…"; $('#mUsar').disabled = true;
   try {
     const res = await processar(r); if (minha !== mGer) return;
@@ -859,7 +946,10 @@ async function refazerPreparo(){
   } catch(e){ $('#mInfo').textContent = e.message; mRes = null; }
   $('#mUsar').disabled = !mRes;
 }
-['#mFundo', '#mCores'].forEach(id => $(id).addEventListener('input', refazerPreparo));
+['#mFundo', '#mCores', '#mNcor'].forEach(id => $(id).addEventListener('input', refazerPreparo));
+document.querySelectorAll('input[name=mCorArte]').forEach(el => el.addEventListener('input', refazerPreparo));
+let tmTol = null;
+$('#mTol').addEventListener('input', () => { $('#mTolV').textContent = $('#mTol').value; clearTimeout(tmTol); tmTol = setTimeout(refazerPreparo, 250); });
 document.querySelectorAll('input[name=mModo]').forEach(el => el.addEventListener('input', refazerPreparo));
 $('#mUsar').onclick = () => {
   if (!mRes) return;
@@ -908,6 +998,16 @@ $('#ori2').addEventListener('input', agendar);
 
 document.querySelectorAll('input[name=modo], #corUnica, #giro, #modo2, #modoT').forEach(el => el.addEventListener('input', agendar));
 montarProdutos(); visibilidade(); resumoMedidas();
+/* logo que veio da pagina "Preparar logo" */
+try {
+  const vindo = localStorage.getItem('logoPreparada');
+  if (vindo){
+    localStorage.removeItem('logoPreparada');
+    const v = JSON.parse(vindo);
+    const blob = v.tipo === 'svg' ? new Blob([v.dados], { type: 'image/svg+xml' }) : (() => { const b = atob(v.dados.split(',')[1]), u = new Uint8Array(b.length); for (let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return new Blob([u], { type: 'image/png' }); })();
+    receber(new File([blob], v.nome, { type: blob.type }), 0);
+  }
+} catch(e){}
 }
 </script>
 </body>
