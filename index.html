@@ -196,6 +196,7 @@
     <div class="pilulas">
       <label><input type="radio" name="modo" value="padrao" checked><span class="bol" style="background:conic-gradient(#141414 0 50%,#fff 0)"></span>Padrão Twist</label>
       <label><input type="radio" name="modo" value="original"><span class="bol" style="background:conic-gradient(#e53935,#fbc02d,#43a047,#1e88e5,#8e24aa,#e53935)"></span>Cor original</label>
+      <label title="Gera as páginas duas vezes: uma com a cor padrão Twist e outra com a logo colorida"><input type="radio" name="modo" value="ambas"><span class="bol" style="background:conic-gradient(#141414 0 25%,#fff 0 50%,#e53935 0 62%,#fbc02d 0 75%,#43a047 0 87%,#1e88e5 0)"></span>Padrão + colorida</label>
       <label><input type="radio" name="modo" value="unica">Uma cor só <input type="color" id="corUnica" value="#000000"></label>
     </div>
     <div class="mut" style="margin-top:7px">Padrão Twist: cor da tampa, branca nas garrafas coloridas. Tamanho, altura e cor por produto ficam no card de cada produto.</div>
@@ -278,6 +279,7 @@ function tintaPadrao(item){
   return item.cap;
 }
 function modoCor(prod){
+  if (prod.modoForcado) return [prod.modoForcado, $('#corUnica').value];      // "as duas": cada versao forca o seu modo
   const st = est.prods[prod.chave];
   if (st.cor !== "geral") return [st.cor, st.corUnica];
   return [document.querySelector('input[name=modo]:checked').value, $('#corUnica').value];
@@ -750,11 +752,16 @@ function plano(){
     const st = est.prods[chave]; if (!st.ativo) continue;
     const prod = CAT[chave];
     if (!prod.paginas.some(p => p.itens.some(i => st.cores.has(i)))) continue;
+    const ambas = modoCor(prod)[0] === "ambas";
+    const versoes = ambas ? [{ ...prod, modoForcado: "padrao" }, { ...prod, modoForcado: "original" }] : [prod];
     for (const fc of faces(prod)){
-      const info = [tit, prod.nome, fc.desc, nomeModo(prod)].join(" · ");
-      for (const pagina of prod.paginas){
-        const ids = pagina.itens.filter(i => st.cores.has(i)); if (!ids.length) continue;
-        out.push({ titulo: `${prod.nome} · ${pagina.titulo} · ${fc.desc}`, fazer: (S, R) => paginaCores(S, prod, pagina, ids, fc, info, R) });
+      for (const pv of versoes){
+        const info = [tit, prod.nome, fc.desc, nomeModo(pv)].join(" · ");
+        const extra = ambas ? (pv.modoForcado === "padrao" ? " · cor Twist" : " · colorida") : "";
+        for (const pagina of prod.paginas){
+          const ids = pagina.itens.filter(i => st.cores.has(i)); if (!ids.length) continue;
+          out.push({ titulo: `${prod.nome} · ${pagina.titulo} · ${fc.desc}${extra}`, fazer: (S, R) => paginaCores(S, pv, pagina, ids, fc, info, R) });
+        }
       }
       out.push({ titulo: `${prod.nome} · Medidas · ${fc.desc}`, fazer: (S, R) => paginaMedidas(S, prod, fc, [tit, prod.nome, fc.desc], R) });
     }
@@ -934,7 +941,7 @@ function montarProdutos(){
     d.innerHTML = `<label><input type="checkbox" class="ativo"> ${prod.nome}</label>
       <div class="cores">
         <div class="opts">
-          <span>Cor da logo</span><span class="linha"><select class="cor"><option value="geral">padrão (lá em cima)</option><option value="padrao">padrão Twist</option><option value="original">cor original</option><option value="unica">uma cor só</option></select><input type="color" class="corU" value="#000000" style="display:none"></span>
+          <span>Cor da logo</span><span class="linha"><select class="cor"><option value="geral">padrão (lá em cima)</option><option value="padrao">padrão Twist</option><option value="original">cor original</option><option value="ambas">padrão Twist + colorida</option><option value="unica">uma cor só</option></select><input type="color" class="corU" value="#000000" style="display:none"></span>
           ${marm ? `<span class="so-mais">Na tampa</span><select class="mt so-mais">${OPT_EL}</select><span class="so-mais">Na aba</span><select class="ma so-mais">${OPT_EL}</select>`
           : `<span class="so-l2">Logo 2</span><select class="l2 so-l2"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option>${prod.so1logo ? `<option value="opcoes">como opção (cliente escolhe)</option>` : `<option value="verso">atrás (frente e verso)</option>`}<option value="frente">na frente, junto</option></select>
              <span class="so-tx">Texto</span><select class="tx so-tx"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option><option value="frente">na frente, junto</option>${prod.so1logo ? "" : `<option value="verso">atrás</option>`}</select>`}
