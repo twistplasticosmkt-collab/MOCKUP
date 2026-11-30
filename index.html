@@ -134,6 +134,10 @@
   #hist .bt{font-size:12px;font-weight:600;border:1px solid #d9dce3;color:var(--tx);background:#fff;border-radius:8px;padding:6px 11px;cursor:pointer;margin-left:4px}
   #hist .bt.pri{background:var(--vm);border-color:var(--vm);color:#fff}
   #hist .bt.del{border-color:#efb9c2;color:var(--vm)}
+  .pastabar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--ln);border-radius:11px;padding:10px 12px;background:#fafbfc;font-size:13px}
+  .pastabar.ok{border-color:#cfe9da;background:#f6fcf8}
+  .pastabar.aviso{border-color:#f2c98a;background:#fff8ec}
+  .pastabar b{font-weight:700}
   #hist input[type=search]{padding:9px 11px;border:1px solid #d9dce3;border-radius:9px}
   #modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:8}
   #modal .box{background:#fff;border-radius:14px;width:min(900px,95vw);max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-columns:1fr 300px;gap:16px}
@@ -154,8 +158,10 @@
 <nav class="menu">
   <button class="on" title="Gerador de Mockup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Gerador de Mockup</span></button>
   <button id="bHist" title="Pedidos salvos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Pedidos salvos</span></button>
+  <button id="bPdf" title="Abrir um PDF gerado aqui para alterar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3-3 3 3"/></svg><span>Abrir PDF</span></button>
+  <input type="file" id="arqPdf" accept=".pdf,application/pdf" hidden>
   <button id="bNovo" title="Novo pedido"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>Novo pedido</span></button>
-  <div class="rod">Os pedidos ficam salvos neste navegador.</div>
+  <div class="rod" id="rodPasta">Os pedidos ficam salvos neste navegador.</div>
 </nav>
 <aside>
   <div class="bloco">
@@ -227,7 +233,7 @@
 <div id="hist"><div class="box">
   <div class="linha"><h3 style="flex:1">Pedidos salvos</h3><button class="bt" id="hExp">Exportar backup</button><button class="bt" id="hImp">Importar backup</button><button class="bt" id="hFechar">Fechar</button></div>
   <input type="search" id="hBusca" placeholder="Buscar pelo cliente ou título…">
-  <div class="mut">Ficam guardados neste navegador, neste computador. Para levar para outro computador ou não perder ao limpar o navegador, use "Exportar backup".</div>
+  <div id="hPasta" class="pastabar"></div>
   <div class="lst" id="hLista"></div>
   <input type="file" id="hArq" accept=".json,application/json" hidden>
 </div></div>
@@ -867,7 +873,12 @@ async function gerarPDF(){
     stream(cn, "", enc.encode(cont));
     kids.push(`${pn} 0 R`);
   }
-  obj(1, `<< /Type /Catalog /Pages 2 0 R >>`);
+  $('#status').textContent = "Guardando o pedido dentro do PDF…";
+  const reg = await montarRegistro();                  // o PDF leva o pedido junto: subir o PDF de volta reabre tudo
+  const dn = prox++;
+  const leve = { ...reg, logos: reg.logos.map(L => L && L.orig ? { ...L, img: null } : L) };   // no PDF vai o arquivo original da logo
+  stream(dn, `/Type /TwistPedido /Filter /FlateDecode`, await deflate(enc.encode(JSON.stringify(await trocarImagens(leve, blobUrl)))));
+  obj(1, `<< /Type /Catalog /Pages 2 0 R /TwistPedido ${dn} 0 R >>`);
   obj(2, `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`);
   const xref = tam;
   let x = `xref\n0 ${prox}\n0000000000 65535 f \n`;
@@ -1005,7 +1016,8 @@ const raw = [null, null];
 let alvo = 0, mN = 0, mRes = null;
 async function receber(file, n){
   if (!file) return;
-  if (/pdf$/i.test(file.type) || /\.(pdf|ai|eps|cdr)$/i.test(file.name)){ $('#status').textContent = "Exporte a logo em PNG (fundo transparente) ou SVG."; return; }
+  if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name)){ abrirPdf(file); return; }   // PDF do gerador: reabre o pedido
+  if (/\.(ai|eps|cdr)$/i.test(file.name)){ $('#status').textContent = "Exporte a logo em PNG (fundo transparente) ou SVG."; return; }
   $('#status').textContent = "Abrindo a logo…";
   try { raw[n] = await rasterizar(file); aplicarLogo(n, await processar(raw[n])); }
   catch(e){ $('#status').textContent = e.message; }
@@ -1112,15 +1124,18 @@ let banco = null;
 function abrirBanco(){
   if (banco) return banco;
   return banco = new Promise((ok, erro) => {
-    const r = indexedDB.open('twistMockup', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('pedidos', { keyPath: 'id' });
+    const r = indexedDB.open('twistMockup', 2);
+    r.onupgradeneeded = () => {
+      if (!r.result.objectStoreNames.contains('pedidos')) r.result.createObjectStore('pedidos', { keyPath: 'id' });
+      if (!r.result.objectStoreNames.contains('config')) r.result.createObjectStore('config');
+    };
     r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error || new Error("Não consegui abrir o histórico deste navegador."));
   });
 }
-async function bd(modo, fn){
+async function bd(modo, fn, loja = 'pedidos'){
   const db = await abrirBanco();
   return new Promise((ok, erro) => {
-    const t = db.transaction('pedidos', modo), st = t.objectStore('pedidos'), r = fn(st);
+    const t = db.transaction(loja, modo), st = t.objectStore(loja), r = fn(st);
     t.oncomplete = () => ok(r && r.result); t.onerror = () => erro(t.error); t.onabort = () => erro(t.error || new Error("Sem espaço para salvar."));
   });
 }
@@ -1141,14 +1156,12 @@ function miniatura(c){
   const k = Math.min(1, 160 / Math.max(c.width, c.height)), t = novoCanvas(c.width*k, c.height*k), x = t.getContext('2d');
   x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, t.width, t.height); return t.toDataURL('image/png');
 }
-async function salvarPedido(silencioso){
-  if (!est.logos[0]){ if (!silencioso) $('#status').textContent = "Envie a logo 1 antes de salvar o pedido."; return; }
-  if (!silencioso) $('#status').textContent = "Salvando pedido…";
-  $('#bSalvar').disabled = true;
+async function montarRegistro(){
   const logos = [];
   for (const n of [0, 1]){
     if (!est.logos[n]){ logos.push(null); continue; }
-    logos.push({ nome: est.logos[n].nome, img: await canvasPng(est.logos[n].canvas), raw: null });
+    const f = raw[n] && raw[n].file;                  // arquivo original enviado (bem menor que a logo tratada)
+    logos.push({ nome: est.logos[n].nome, img: await canvasPng(est.logos[n].canvas), raw: null, orig: f instanceof Blob ? f : null });
   }
   const prods = {}, nomes = [];
   for (const [chave, st] of Object.entries(est.prods)){
@@ -1159,27 +1172,43 @@ async function salvarPedido(silencioso){
   campos.negrito = $('#negrito').checked; campos.modo = document.querySelector('input[name=modo]:checked').value;
   const agora = Date.now();
   if (!pedidoAtual){ pedidoAtual = agora + "-" + Math.random().toString(36).slice(2, 7); criadoAtual = agora; }
-  const rec = { id: pedidoAtual, criado: criadoAtual || agora, atualizado: agora, cliente: $('#cliente').value.trim(), titulo: titulo(), tituloManual,
+  return { id: pedidoAtual, criado: criadoAtual || agora, atualizado: agora, cliente: $('#cliente').value.trim(), titulo: titulo(), tituloManual,
     campos, logos, prods, produtos: nomes, thumb: miniatura(est.logos[0].canvas) };
+}
+async function salvarPedido(silencioso){
+  if (!est.logos[0]){ if (!silencioso) $('#status').textContent = "Envie a logo 1 antes de salvar o pedido."; return; }
+  if (!silencioso) $('#status').textContent = "Salvando pedido…";
+  $('#bSalvar').disabled = true;
+  const rec = await montarRegistro();
   try {
-    await bd('readwrite', st => st.put(rec));
+    const onde = await armPut(rec, !silencioso);
     const m = $('#status');
-    m.textContent = silencioso ? m.textContent + " · pedido salvo" : `Pedido salvo: ${rec.cliente || rec.titulo}`;
+    m.textContent = silencioso ? m.textContent + ` · pedido salvo ${onde}` : `Pedido salvo ${onde}: ${rec.cliente || rec.titulo}`;
   } catch(e){ $('#status').textContent = "Não consegui salvar o pedido: " + (e && e.message || e); }
   $('#bSalvar').disabled = false;
 }
 async function abrirPedido(id){
-  const p = await bd('readonly', st => st.get(id));
-  if (!p) return;
+  const p = await armGet(id);
+  if (!p){ $('#status').textContent = "Não achei esse pedido."; return; }
+  return aplicarPedido(p);
+}
+async function aplicarPedido(p){
   $('#hist').style.display = "none"; $('#status').textContent = "Abrindo o pedido…";
   for (const n of [0, 1]){
     const dz = $('#drop'+n), L = p.logos[n];
     if (L){
-      const canvas = await blobCanvas(L.img);
+      const orig = L.orig ? new File([L.orig], L.nome || "logo", { type: L.orig.type }) : null;
+      let canvas;
+      if (L.img){
+        canvas = await blobCanvas(L.img);
+        raw[n] = orig ? { canvas, svg: false, file: orig, cfg: {} } : null;
+        pngDe.set(canvas, Promise.resolve(L.img));
+      } else {                                          // veio do PDF: trata de novo o arquivo original
+        $('#status').textContent = `Preparando a logo ${n+1}…`;
+        raw[n] = await rasterizar(orig);
+        canvas = (await processar(raw[n])).canvas;
+      }
       est.logos[n] = { canvas, nome: L.nome };
-      raw[n] = L.raw ? { canvas: await blobCanvas(L.raw.img), svg: L.raw.svg, file: { name: L.nome }, cfg: { ...L.raw.cfg } } : null;
-      if (L.raw) pngDe.set(raw[n].canvas, Promise.resolve(L.raw.img));
-      pngDe.set(canvas, Promise.resolve(L.img));
       dz.classList.add('tem'); dz.querySelector('img').src = miniatura(canvas); dz.querySelector('.nome').textContent = L.nome;
 
     } else {
@@ -1208,7 +1237,9 @@ async function abrirPedido(id){
 const dataBR = t => new Date(t).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
 let todos = [];
 async function listarPedidos(){
-  todos = (await bd('readonly', st => st.getAll())) || [];
+  desenharPasta();
+  $('#hLista').innerHTML = '<div class="mut" style="padding:20px;text-align:center">Carregando pedidos…</div>';
+  todos = await armList();
   todos.sort((a, b) => b.atualizado - a.atualizado);
   desenharLista();
 }
@@ -1232,7 +1263,7 @@ function desenharLista(){
     const del = document.createElement('button'); del.className = 'bt del'; del.textContent = 'Apagar';
     del.onclick = async () => {
       if (del.dataset.ok !== "1"){ del.dataset.ok = "1"; del.textContent = "Confirmar?"; setTimeout(() => { del.dataset.ok = ""; del.textContent = "Apagar"; }, 3000); return; }
-      await bd('readwrite', st => st.delete(p.id)); if (p.id === pedidoAtual) pedidoAtual = null; listarPedidos();
+      await armDel(p.id); if (p.id === pedidoAtual) pedidoAtual = null; listarPedidos();
     };
     ac.append(ab, cp, del);
     it.append(th, tx, ac); box.appendChild(it);
@@ -1251,12 +1282,12 @@ async function trocarImagens(p, fn){
   const q = { ...p, logos: [] };
   for (const L of p.logos){
     if (!L){ q.logos.push(null); continue; }
-    q.logos.push({ ...L, img: await fn(L.img), raw: L.raw ? { ...L.raw, img: await fn(L.raw.img) } : null });
+    q.logos.push({ ...L, img: L.img ? await fn(L.img) : null, orig: L.orig ? await fn(L.orig) : null, raw: L.raw ? { ...L.raw, img: await fn(L.raw.img) } : null });
   }
   return q;
 }
 $('#hExp').onclick = async () => {
-  const ps = (await bd('readonly', st => st.getAll())) || [];
+  const ps = []; for (const m of await armList()){ const q = await armGet(m.id); if (q) ps.push(q); }
   if (!ps.length){ $('#hLista').insertAdjacentHTML('afterbegin', '<div class="mut">Nada para exportar.</div>'); return; }
   const out = []; for (const p of ps) out.push(await trocarImagens(p, blobUrl));
   const a = document.createElement('a');
@@ -1269,10 +1300,143 @@ $('#hArq').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
     const j = JSON.parse(await f.text()); if (!j.twistMockup || !Array.isArray(j.pedidos)) throw new Error("Este arquivo não é um backup do gerador.");
-    for (const p of j.pedidos){ const q = await trocarImagens(p, urlBlob); await bd('readwrite', st => st.put(q)); }
+    for (const p of j.pedidos){ const q = await trocarImagens(p, urlBlob); await armPut(q, true); }
     await listarPedidos();
   } catch(err){ $('#hLista').insertAdjacentHTML('afterbegin', `<div class="mut" style="color:var(--vm)">${err.message}</div>`); }
 };
+
+/* ---------- onde os pedidos ficam: pasta do computador (pode ser do Google Drive) ou, sem pasta, este navegador ---------- */
+const temPasta = 'showDirectoryPicker' in window;
+let pasta = null;                     // handle da pasta escolhida
+let pastaOk = false;                  // permissao concedida nesta sessao
+async function permissao(h, pedir){
+  const o = { mode: 'readwrite' };
+  if (await h.queryPermission(o) === 'granted') return true;
+  if (!pedir) return false;
+  try { return await h.requestPermission(o) === 'granted'; } catch(e){ return false; }
+}
+async function carregarPasta(){
+  if (!temPasta) return;
+  try { pasta = await bd('readonly', st => st.get('pasta'), 'config') || null; } catch(e){ pasta = null; }
+  pastaOk = pasta ? await permissao(pasta, false) : false;
+  desenharPasta();
+}
+async function escolherPasta(){
+  try { pasta = await window.showDirectoryPicker({ id: 'pedidosTwist', mode: 'readwrite' }); }
+  catch(e){ return; }                                  // cancelou
+  pastaOk = await permissao(pasta, true);
+  try { await bd('readwrite', st => st.put(pasta, 'pasta'), 'config'); } catch(e){}
+  if (pastaOk){                                        // leva para a pasta o que estava so no navegador
+    const locais = (await bd('readonly', st => st.getAll())) || [];
+    const ja = new Set((await armList()).map(m => m.id));
+    for (const r of locais) if (!ja.has(r.id)) await gravarNaPasta(r);
+  }
+  listarPedidos();
+}
+async function reconectar(){ if (pasta){ pastaOk = await permissao(pasta, true); listarPedidos(); } }
+function desenharPasta(){
+  const bar = $('#hPasta'), rod = $('#rodPasta');
+  if (!temPasta){
+    bar.className = 'pastabar aviso';
+    bar.innerHTML = 'Os pedidos ficam só neste navegador. Para salvar numa pasta do computador ou do Google Drive, abra o gerador no <b>Chrome</b> ou no <b>Edge</b>.';
+    rod.textContent = 'Pedidos salvos neste navegador.'; return;
+  }
+  if (pasta && pastaOk){
+    bar.className = 'pastabar ok';
+    bar.innerHTML = `📂 Pedidos salvos na pasta <b></b><span style="flex:1"></span><button class="bt" id="pTrocar">Trocar pasta</button>`;
+    bar.querySelector('b').textContent = pasta.name; $('#pTrocar').onclick = escolherPasta;
+    rod.textContent = 'Pedidos salvos na pasta ' + pasta.name + '.'; return;
+  }
+  bar.className = 'pastabar aviso';
+  if (pasta){
+    bar.innerHTML = `A pasta <b></b> precisa ser liberada de novo (o navegador pede a cada vez que abre).<span style="flex:1"></span><button class="bt pri" id="pRecon">Liberar pasta</button><button class="bt" id="pTrocar">Outra pasta</button>`;
+    bar.querySelector('b').textContent = pasta.name; $('#pRecon').onclick = reconectar; $('#pTrocar').onclick = escolherPasta;
+    rod.textContent = 'Libere a pasta dos pedidos em "Pedidos salvos".';
+  } else {
+    bar.innerHTML = `Os pedidos estão só neste navegador e podem sumir. Escolha uma pasta no computador (pode ser dentro do Google Drive) para guardar como arquivos.<span style="flex:1"></span><button class="bt pri" id="pEsc">Escolher pasta</button>`;
+    $('#pEsc').onclick = escolherPasta;
+    rod.textContent = 'Escolha a pasta dos pedidos em "Pedidos salvos".';
+  }
+}
+const nomeArq = r => `${(r.cliente || r.titulo || 'pedido').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'pedido'} - ${r.id}.json`;
+const idDoArq = n => (n.match(/ - (\d+-[a-z0-9]+)\.json$/) || [])[1];
+const IND = '_indice-pedidos.json';
+async function lerJson(h){ return JSON.parse(await (await h.getFile()).text()); }
+async function escrever(nome, texto){
+  const fh = await pasta.getFileHandle(nome, { create: true }), w = await fh.createWritable();
+  await w.write(texto); await w.close();
+}
+async function lerIndice(){ try { return await lerJson(await pasta.getFileHandle(IND)); } catch(e){ return {}; } }
+const meta = (r, arquivo) => ({ id: r.id, cliente: r.cliente, titulo: r.titulo, produtos: r.produtos || [], atualizado: r.atualizado, thumb: r.thumb, arquivo });
+async function gravarNaPasta(rec){
+  const nome = nomeArq(rec);
+  await escrever(nome, JSON.stringify(await trocarImagens(rec, blobUrl)));
+  for await (const [n] of pasta.entries()) if (n !== nome && idDoArq(n) === rec.id) await pasta.removeEntry(n).catch(() => {});
+  const ind = await lerIndice(); ind[rec.id] = meta(rec, nome);
+  await escrever(IND, JSON.stringify(ind));
+}
+async function armPut(rec, comGesto){
+  try { await bd('readwrite', st => st.put(rec)); } catch(e){}        // copia neste navegador
+  if (pasta && !pastaOk && comGesto) pastaOk = await permissao(pasta, true);
+  if (pasta && pastaOk){ await gravarNaPasta(rec); return 'na pasta ' + pasta.name; }
+  return pasta ? 'só no navegador (libere a pasta em "Pedidos salvos")' : 'no navegador';
+}
+async function armList(){
+  if (!(pasta && pastaOk)) return (await bd('readonly', st => st.getAll())) || [];
+  const ind = await lerIndice(), vistos = new Set(); let mudou = false;
+  for await (const [n, h] of pasta.entries()){
+    const id = h.kind === 'file' && idDoArq(n); if (!id) continue;
+    vistos.add(id);
+    if (ind[id] && ind[id].arquivo === n) continue;
+    try { ind[id] = meta(await lerJson(h), n); mudou = true; } catch(e){}  // arquivo novo (ex.: veio de outro computador pelo Drive)
+  }
+  for (const id of Object.keys(ind)) if (!vistos.has(id)){ delete ind[id]; mudou = true; }
+  if (mudou) await escrever(IND, JSON.stringify(ind)).catch(() => {});
+  return Object.values(ind);
+}
+async function armGet(id){
+  if (pasta && pastaOk){
+    for await (const [n, h] of pasta.entries()) if (h.kind === 'file' && idDoArq(n) === id) return trocarImagens(await lerJson(h), urlBlob);
+  }
+  return bd('readonly', st => st.get(id));
+}
+async function armDel(id){
+  try { await bd('readwrite', st => st.delete(id)); } catch(e){}
+  if (pasta && pastaOk){
+    for await (const [n] of pasta.entries()) if (idDoArq(n) === id) await pasta.removeEntry(n).catch(() => {});
+    const ind = await lerIndice(); delete ind[id]; await escrever(IND, JSON.stringify(ind));
+  }
+}
+carregarPasta();
+
+/* abrir um PDF gerado pelo gerador: o pedido vai guardado dentro dele */
+async function lerPedidoDoPdf(file){
+  const u8 = new Uint8Array(await file.arrayBuffer());
+  const txt = new TextDecoder('latin1').decode(u8);
+  const i = txt.lastIndexOf('/Type /TwistPedido');
+  if (i < 0) return null;
+  const ini = txt.lastIndexOf('<<', i), m = /\/Length (\d+)/.exec(txt.slice(ini, i + 200));
+  const st = txt.indexOf('stream\n', i); if (!m || st < 0) return null;
+  const dados = u8.subarray(st + 7, st + 7 + (+m[1]));
+  const json = await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+  return trocarImagens(JSON.parse(json), urlBlob);
+}
+async function abrirPdf(file){
+  $('#status').textContent = "Lendo o PDF…";
+  try {
+    const p = await lerPedidoDoPdf(file);
+    if (!p){ $('#status').textContent = `"${file.name}" não tem o pedido dentro. Só os PDFs baixados do gerador a partir desta versão podem ser reabertos.`; return; }
+    await aplicarPedido(p);
+    $('#status').textContent = `PDF aberto: ${p.cliente || p.titulo}. Altere o que precisar e baixe de novo.`;
+  } catch(e){ $('#status').textContent = "Não consegui ler esse PDF: " + e.message; }
+}
+$('#bPdf').onclick = () => { $('#arqPdf').value = ""; $('#arqPdf').click(); };
+$('#arqPdf').onchange = e => { const f = e.target.files[0]; if (f) abrirPdf(f); };
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => {                       // soltar um PDF em qualquer lugar da tela tambem abre
+  const f = e.dataTransfer && e.dataTransfer.files[0];
+  if (f && /\.pdf$/i.test(f.name)){ e.preventDefault(); e.stopPropagation(); abrirPdf(f); }
+}, true);
 
 /* selects viram botões lado a lado (o select continua escondido e é quem guarda o valor) */
 const segs = [];
