@@ -627,7 +627,13 @@ function empilhar(slots, cfg, cm){
   if (soma > lado){ const k = (lado - gap*(it.length-1)) / (soma - gap*(it.length-1)); it.forEach(e => { e.w *= k; e.h *= k; }); }
   const total = Math.min(lado, it.reduce((a, e) => a + (vert ? e.h : e.w), 0) + gap*(it.length-1));
   let p = (lado - total) * (vert ? it[0].c.pos : 0.5);
-  return it.map(e => {
+  return it.map((e, j) => {
+    if (vert && j > 0){
+      // altura do texto: 0 = colado na logo, 50 = espaço normal (padrão), 100 = desce até o fim da área
+      const depois = it.slice(j+1).reduce((a, z) => a + z.h + gap, 0), fim = Math.max(p, H - depois - e.h);
+      const q = e.c.pos;
+      p = q <= 0.5 ? p - gap*(1 - q/0.5) : p + (fim - p)*((q - 0.5)/0.5);
+    }
     const o = vert ? { x: (W - e.w)/2, y: p } : { x: p, y: (H - e.h)*e.c.pos };
     p += (vert ? e.h : e.w) + gap;
     return { n: e.sl.n, giro: e.sl.giro, x: o.x, y: o.y, w: e.w, h: e.h, pos: e.c.pos };
@@ -743,7 +749,8 @@ async function paginaCores(S, prod, pagina, ids, fc, info, R){
     if (layAba && it.area2) logoNaArea(ctx, S, prod, it, layAba, prod.area2_cm, rel(it.area2), k, [x0, y0], false, artes, R);
   }
   if (fc.tag) etiqueta(ctx, c, S, fc.tag);
-  texto(ctx, S, info, 26, 786, 7.9, 'rgb(90,96,108)');
+  const [ix, iy] = pagina.info || [26, 786];
+  texto(ctx, S, info, ix, iy, 7.9, 'rgb(90,96,108)');
   return R ? { bg: c, artes } : c;
 }
 
@@ -1025,7 +1032,7 @@ function montarProdutos(){
           <span>Tamanho</span>${[0,1,2].map(n => `<span class="rg ${CLS[n]}"><input type="range" min="20" max="100" value="${PADRAO_TAM[n]}" data-n="${n}" data-k="tam"><i>${PADRAO_TAM[n]}%</i></span>`).join("")}
           <span>Altura</span>${[0,1,2].map(n => `<span class="rg ${CLS[n]}"><input type="range" min="0" max="100" value="50" data-n="${n}" data-k="pos"><i>centro</i></span>`).join("")}
         </div>
-        <div class="mut" style="margin:2px 0 6px">Tamanho = quanto da área ocupa. Altura: 0 = topo da área, 100 = parte mais baixa.</div>
+        <div class="mut" style="margin:2px 0 6px">Tamanho = quanto da área ocupa. Altura da logo: 0 = topo da área, 100 = parte mais baixa. Altura do texto: 50 = espaço normal, menos = mais colado na logo, mais = desce até o fim da área.</div>
         <div class="medidas" id="med_${chave}"></div>
         <div><button class="mini" data-a="todas">todas as cores</button><button class="mini" data-a="nenhuma">nenhuma</button></div>
         <div class="lista"></div>
