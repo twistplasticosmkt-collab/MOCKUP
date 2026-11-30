@@ -876,7 +876,9 @@ function sangrar(rgb, al, w, h){
     for (let y=h-1;y>=0;y--){ const p=y*w+x; if (feito[p]) ult = p; else if (ult >= 0){ cor(p, ult); feito[p] = 2; } }
   }
 }
-async function gerarPDF(){
+const nomePdf = () => titulo().replace(/\//g, '-').replace(/[\\:*?"<>|]/g, '').trim() + ".pdf";
+let ultimoPdf = null;
+async function gerarPDF(destino){
   const pl = plano(); if (!pl.length) return;
   const btn = $('#gerar'); btn.disabled = true;
   const enc = new TextEncoder(), partes = [], offs = []; let tam = 0, prox = 3;
@@ -920,8 +922,12 @@ async function gerarPDF(){
   for (let i=1;i<prox;i++) x += String(offs[i]).padStart(10,"0") + " 00000 n \n";
   add(x + `trailer\n<< /Size ${prox} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
   btn.disabled = false;
-  const nome = titulo().replace(/\//g, '-').replace(/[\\:*?"<>|]/g, '').trim() + ".pdf";
-  await salvar(new Blob(partes, {type: "application/pdf"}), nome);
+  const nome = nomePdf(), blob = new Blob(partes, {type: "application/pdf"});
+  ultimoPdf = { blob, nome };
+  if (destino){                                         // pasta escolhida na janela "Salvar como"
+    const w = await destino.createWritable(); await w.write(blob); await w.close();
+    $('#status').textContent = `PDF salvo: ${destino.name} (${(blob.size/1048576).toFixed(1)} MB)`;
+  } else await salvar(blob, nome);
 }
 let dl;
 async function salvar(blob, nomeArq){
@@ -943,9 +949,30 @@ async function salvar(blob, nomeArq){
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
   ok(`PDF pronto: ${nomeArq} (${(blob.size/1048576).toFixed(1)} MB)`);
 }
-$('#gerar').onclick = () => gerarPDF()
-  .then(() => salvarPedido(true))
-  .catch(e => { $('#status').textContent = "Erro: " + e.message; $('#gerar').disabled = false; });
+$('#gerar').onclick = async () => {
+  let destino = null;
+  if ('showSaveFilePicker' in window){                  // abre a janela para escolher onde salvar o PDF
+    try {
+      destino = await window.showSaveFilePicker({ id: 'pdfTwist', suggestedName: nomePdf(),
+        types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+    } catch(e){ if (e && e.name === 'AbortError') return; destino = null; }
+  }
+  try {
+    await gerarPDF(destino);
+    await backupPdf();
+    await salvarPedido(true);
+  } catch(e){ $('#status').textContent = "Erro: " + e.message; $('#gerar').disabled = false; }
+};
+/* copia de seguranca: o PDF vai tambem para a pasta dos pedidos (subpasta "PDFs") */
+async function backupPdf(){
+  if (!ultimoPdf || typeof pasta === 'undefined' || !pasta || !pastaOk) return;
+  try {
+    const dir = await pasta.getDirectoryHandle('PDFs', { create: true });
+    const fh = await dir.getFileHandle(ultimoPdf.nome, { create: true }), w = await fh.createWritable();
+    await w.write(ultimoPdf.blob); await w.close();
+    $('#status').textContent += ` · cópia em ${pasta.name}/PDFs`;
+  } catch(e){ $('#status').textContent += " · não consegui copiar para a pasta de backup"; }
+}
 
 /* ---------- produtos ---------- */
 const OPT_ORI = `<option value="geral">padrão</option><option value="h">horizontal</option><option value="v">vertical</option><option value="hv">horiz.+vert.</option>`;
