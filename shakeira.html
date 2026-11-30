@@ -67,7 +67,11 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 .menu a.on{background:#fff;color:#c8102e;box-shadow:0 3px 10px #0002}
 .menu svg{width:19px;height:19px;flex:none}
 .conteudo{overflow:auto}
-.barra{display:flex;justify-content:flex-end;gap:8px;padding:14px max(4vw,16px) 0}
+.barra{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:14px max(4vw,16px) 0;flex-wrap:wrap}
+.barra select.vel{width:auto;min-width:190px}
+.modal .acoes{display:flex;gap:8px}
+.modal .acoes a{text-decoration:none}
+.modal img#out{width:auto;max-width:100%;max-height:72vh;margin:0 auto}
 .btn.pri:hover{background:#a50d25}
 @media(max-width:1200px){.app{grid-template-columns:64px 1fr}.menu a span{display:none}.menu a{justify-content:center}}
 </style>
@@ -83,6 +87,12 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 <div class="barra">
     <label class="btn pri file">Subir arte<input type="file" id="file" accept="image/*"></label>
     <button class="btn" id="save">Salvar imagem</button>
+    <select id="velGif" class="vel" aria-label="Velocidade da rotação do GIF" title="Velocidade da rotação">
+      <option value="lenta">Lenta · 6 s por volta</option>
+      <option value="normal" selected>Normal · 4 s por volta</option>
+      <option value="rapida">Rápida · 2,5 s por volta</option>
+      <option value="turbo">Muito rápida · 1,5 s por volta</option>
+    </select>
     <button class="btn" id="gif360">GIF 360°</button>
 </div>
 
@@ -121,7 +131,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 </main>
 </div>
 <div class="modal" id="modal" role="dialog" aria-label="Imagem para salvar"><div>
-  <div class="row" style="justify-content:space-between;margin-bottom:10px"><strong>Clique com o botão direito (ou segure no celular) → Salvar imagem</strong><button class="btn" id="close">Fechar</button></div>
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><strong id="tituloModal">Prancha pronta</strong><span class="acoes"><a class="btn pri" id="baixar" href="#" download>Baixar</a><button class="btn" id="close">Fechar</button></span></div>
   <img id="out" alt="Prancha das 4 vistas">
 </div></div>
 <div class="toast" id="toast"></div>
@@ -258,7 +268,8 @@ $("clearArt").addEventListener("click",()=>{img=null;$("artName").textContent="S
 $("board").addEventListener("dragover",e=>e.preventDefault());
 $("board").addEventListener("drop",e=>{e.preventDefault();loadFile(e.dataTransfer.files[0]);});
 
-$("save").addEventListener("click",()=>{$("out").src=cv.toDataURL("image/png");$("modal").classList.add("on");});
+function mostrarModal(url,nome,titulo,rotulo){$("out").src=url;const a=$("baixar");a.href=url;a.download=nome;a.textContent=rotulo;$("tituloModal").textContent=titulo;$("modal").classList.add("on");}
+$("save").addEventListener("click",()=>mostrarModal(cv.toDataURL("image/png"),"Shakeira 600ml 4 vistas.png","Prancha pronta","Baixar imagem"));
 $("close").addEventListener("click",()=>$("modal").classList.remove("on"));
 $("modal").addEventListener("click",e=>{if(e.target.id==="modal")$("modal").classList.remove("on")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")$("modal").classList.remove("on")});
@@ -272,7 +283,11 @@ $("copy").addEventListener("click",async()=>{
 let tt;function toast(m){const e=$("toast");e.textContent=m;e.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>e.classList.remove("on"),1800);}
 
 /* ---------- GIF 360°: o copo dando uma volta com a arte (4 s, 1080×1080, fundo branco) ---------- */
-const GIF_N=40, GIF_DELAY=10, GIF_S=1080;           // 40 quadros × 0,10 s = 4 s
+const GIF_S=1080;
+// velocidade: quadros por volta × atraso (centésimos de segundo) por quadro
+const VEL_GIF={lenta:{n:60,d:10,s:"6 s",nome:"lenta"},normal:{n:40,d:10,s:"4 s",nome:"normal"},rapida:{n:36,d:7,s:"2,5 s",nome:"rapida"},turbo:{n:30,d:5,s:"1,5 s",nome:"muito rapida"}};
+let GIF_N=40, GIF_DELAY=10;
+const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v-7.5)*0.9);   // dithering 4×4 suave
 let caixaCopo=null;
 function copoBox(){                                   // retangulo onde o copo aparece na foto
   if(caixaCopo)return caixaCopo;
@@ -332,6 +347,7 @@ function lzw(ind,out){
 }
 async function gerarGif(){
   const btn=$("gif360");btn.disabled=true;const txt=btn.textContent;
+  const vel=VEL_GIF[$("velGif").value]||VEL_GIF.normal;GIF_N=vel.n;GIF_DELAY=vel.d;$("velGif").disabled=true;
   try{
     for(const k of["cup","lid","cap"])if(!RC[k]||RC[k].hex!==state[k])RC[k]={hex:state[k],c:recolor(k,state[k])};
     const quadros=[];
@@ -339,7 +355,7 @@ async function gerarGif(){
       const q=quadro360(i*360/GIF_N),[bx,by,bw,bh]=q.box;
       quadros.push({box:q.box,d:q.c.getContext("2d").getImageData(bx,by,bw,bh).data});}
     btn.textContent="Juntando as cores…";await new Promise(r=>setTimeout(r,0));
-    const pal=paleta([0,10,20,30].map(i=>quadros[i].d)),lut=mapaCores(pal);
+    const pal=paleta([0,1,2,3].map(j=>quadros[Math.floor(j*GIF_N/4)].d)),lut=mapaCores(pal);
     const o=[];const s16=v=>{o.push(v&255,v>>8&255)};
     for(const ch of"GIF89a")o.push(ch.charCodeAt(0));
     s16(GIF_S);s16(GIF_S);o.push(0xF7,0,0);pal.forEach(p=>o.push(p[0],p[1],p[2]));
@@ -348,17 +364,19 @@ async function gerarGif(){
       const q=quadros[i],[bx,by,bw,bh]=i===0?[0,0,GIF_S,GIF_S]:q.box;
       let d=q.d;
       if(i===0){const c=quadro360(0).c;d=c.getContext("2d").getImageData(0,0,GIF_S,GIF_S).data;}
-      const ind=new Uint8Array(bw*bh);for(let p=0,j=0;j<ind.length;j++,p+=4)ind[j]=lut[((d[p]>>3)<<10)|((d[p+1]>>3)<<5)|(d[p+2]>>3)];
+      const ind=new Uint8Array(bw*bh);
+      for(let y=0,p=0,j=0;y<bh;y++)for(let x=0;x<bw;x++,j++,p+=4){
+        const t=BAYER[((by+y)&3)*4+((bx+x)&3)];           // posicao absoluta: o fundo parado nao pisca
+        const c=v=>{v+=t;return v<0?0:v>255?255:v;};
+        ind[j]=lut[((c(d[p])>>3)<<10)|((c(d[p+1])>>3)<<5)|(c(d[p+2])>>3)];}
       o.push(0x21,0xF9,4,0x04);s16(GIF_DELAY);o.push(0,0);
       o.push(0x2C);s16(bx);s16(by);s16(bw);s16(bh);o.push(0);
       lzw(ind,o);quadros[i]=null;}
     o.push(0x3B);
     const blob=new Blob([new Uint8Array(o)],{type:"image/gif"}),url=URL.createObjectURL(blob);
-    const a=document.createElement("a");a.href=url;a.download="Shakeira 600ml 360.gif";document.body.appendChild(a);a.click();a.remove();
-    $("out").src=url;$("modal").classList.add("on");
-    toast(`GIF pronto (${(blob.size/1048576).toFixed(1)} MB)`);
+    mostrarModal(url,`Shakeira 600ml 360 ${vel.nome}.gif`,`GIF 360° pronto · ${vel.s} por volta · ${(blob.size/1048576).toFixed(1)} MB`,"Baixar GIF");
   }catch(e){toast("Não consegui gerar o GIF: "+e.message);}
-  finally{btn.disabled=false;btn.textContent=txt;}
+  finally{btn.disabled=false;btn.textContent=txt;$("velGif").disabled=false;}
 }
 $("gif360").addEventListener("click",gerarGif);
 
