@@ -760,7 +760,8 @@ async function paginaMedidas(S, prod, fc, linhas, R){
   const [mx, my, mw, mh] = prod.area_medida;
   const am = ctx.getImageData(Math.round(mx*S), Math.round(my*S), Math.max(1, Math.round(mw*S)), Math.max(1, Math.round(mh*S))).data;
   let soma = 0, qt = 0; for (let i=0;i<am.length;i+=64){ soma += .299*am[i]+.587*am[i+1]+.114*am[i+2]; qt++; }
-  const ink = qt && soma/qt < 120 ? "#ffffff" : "#000000";
+  const modoM = modoCor(prod)[0];                       // logo colorida: mostra colorida tambem nas medidas
+  const ink = modoM === "original" || modoM === "ambas" ? null : qt && soma/qt < 120 ? "#ffffff" : "#000000";
   const lay = layoutCm(prod, fc.slots, prod.area_cm);
   const fPrin = faceCanvas(lay, prod.area_cm, ink, mw*Q, mh*Q);
   if (artes) artes.push({ c: fPrin, x: mx, y: my, R }); else ctx.drawImage(fPrin, Math.round(mx*S), Math.round(my*S));
