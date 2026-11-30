@@ -604,10 +604,32 @@ function vagas(w, h, pesos){
 }
 function layoutCm(prod, slots, cm, fixo){
   const cfg = slots.map(s => fixo || cfgLogo(prod, s.n));
+  if (slots.length > 1) return empilhar(slots, cfg, cm);
   return vagas(cm[0], cm[1], cfg.map(c => c.tam)).map(([vx,vy,vw,vh], j) => {
     const {n, giro} = slots[j], b = variante(n, null, giro), c = cfg[j];
     const [lw, lh] = encaixar(vw, vh, b.width, b.height, slots.length > 1 ? 0.92 : c.tam);
     return { n, giro, x: vx + (vw-lw)/2, y: vy + (vh-lh)*c.pos, w: lw, h: lh, pos: c.pos };
+  });
+}
+/* duas ou mais artes na mesma face: ficam juntas, uma depois da outra no sentido mais comprido da area,
+   com um respiro pequeno entre elas. O conjunto sobe/desce pela altura da logo 1. */
+function empilhar(slots, cfg, cm){
+  const [W, H] = cm, vert = H > W, gap = Math.min(W, H) * 0.1;
+  const it = slots.map((sl, j) => {
+    const b = variante(sl.n, null, sl.giro), r = b.height / b.width, t = cfg[j].tam;
+    let w, h;
+    if (vert){ w = W*t; h = w*r; if (h > H*t){ h = H*t; w = h/r; } }
+    else { h = H*t; w = h/r; if (w > W*t){ w = W*t; h = w*r; } }
+    return { sl, w, h, c: cfg[j] };
+  });
+  const soma = it.reduce((a, e) => a + (vert ? e.h : e.w), 0) + gap*(it.length-1), lado = vert ? H : W;
+  if (soma > lado){ const k = (lado - gap*(it.length-1)) / (soma - gap*(it.length-1)); it.forEach(e => { e.w *= k; e.h *= k; }); }
+  const total = Math.min(lado, it.reduce((a, e) => a + (vert ? e.h : e.w), 0) + gap*(it.length-1));
+  let p = (lado - total) * (vert ? it[0].c.pos : 0.5);
+  return it.map(e => {
+    const o = vert ? { x: (W - e.w)/2, y: p } : { x: p, y: (H - e.h)*e.c.pos };
+    p += (vert ? e.h : e.w) + gap;
+    return { n: e.sl.n, giro: e.sl.giro, x: o.x, y: o.y, w: e.w, h: e.h, pos: e.c.pos };
   });
 }
 function faceCanvas(lay, cm, ink, wpx, hpx){
@@ -727,7 +749,7 @@ async function paginaCores(S, prod, pagina, ids, fc, info, R){
 function fmt(v){ return v.toFixed(1).replace('.', ','); }
 function textoMedidas(lay, nomes){
   if (lay.length === 1 && Math.abs(lay[0].pos - 0.5) < 0.005 && !nomes) return `Arte: ${fmt(lay[0].w)} × ${fmt(lay[0].h)} cm`;
-  return lay.map(l => `${NOME[l.n][0].toUpperCase()+NOME[l.n].slice(1)}: ${fmt(l.w)} × ${fmt(l.h)} cm` + (Math.abs(l.pos - 0.5) < 0.005 ? "" : ` (a ${fmt(l.y)} cm do topo da área)`)).join("   ");
+  return lay.map(l => `${NOME[l.n][0].toUpperCase()+NOME[l.n].slice(1)}: ${fmt(l.w)} × ${fmt(l.h)} cm` + (Math.abs(l.pos - 0.5) < 0.005 && lay.length === 1 ? "" : ` (a ${fmt(l.y)} cm do topo da área)`)).join("   ");
 }
 
 async function paginaMedidas(S, prod, fc, linhas, R){
@@ -787,7 +809,7 @@ function plano(){
 }
 
 /* ---------- previa ---------- */
-let geracao = 0, timer = null;
+let geracao = 0, timer = null, avisoPdf = '';
 function agendar(){ clearTimeout(timer); timer = setTimeout(() => previa().catch(e => $('#status').textContent = "Erro: " + e.message), 250); }
 function resumoMedidas(){
   for (const chave of Object.keys(CAT)){
@@ -814,7 +836,7 @@ async function previa(){
     d.onclick = async () => { const z = $('#zoom'); z.innerHTML = ""; z.style.display = "flex"; z.appendChild(await p.fazer(3.2)); };
     box.appendChild(d);
   });
-  $('#status').textContent = `${pl.length} página(s) no PDF.`; $('#gerar').disabled = false;
+  $('#status').textContent = `${pl.length} página(s) no PDF.` + (avisoPdf ? ' ' + avisoPdf : ''); avisoPdf = ''; $('#gerar').disabled = false;
 }
 $('#zoom').onclick = () => { $('#zoom').style.display = "none"; };
 
@@ -1436,10 +1458,103 @@ async function abrirPdf(file){
   $('#status').textContent = "Lendo o PDF…";
   try {
     const p = await lerPedidoDoPdf(file);
-    if (!p){ $('#status').textContent = `"${file.name}" não tem o pedido dentro. Só os PDFs baixados do gerador a partir desta versão podem ser reabertos.`; return; }
+    if (!p){ await recuperarAntigo(file); return; }
     await aplicarPedido(p);
-    $('#status').textContent = `PDF aberto: ${p.cliente || p.titulo}. Altere o que precisar e baixe de novo.`;
+    avisoPdf = `PDF aberto: ${p.cliente || p.titulo}. Altere o que precisar e baixe de novo.`;
   } catch(e){ $('#status').textContent = "Não consegui ler esse PDF: " + e.message; }
+}
+/* PDF antigo (sem o pedido dentro): recupera o que da pelas paginas de medidas.
+   Cada pagina de medidas e unica por produto; a logo por cima dela vem numa imagem separada. */
+async function inflar(u8){ return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); }
+function lerObjetos(u8){
+  const txt = new TextDecoder('latin1').decode(u8), objs = {}, re = /(\d+) 0 obj\s*/g; let m;
+  while ((m = re.exec(txt))){
+    const n = +m[1], ini = re.lastIndex, fimObj = txt.indexOf('endobj', ini); if (fimObj < 0) break;
+    let dic = txt.slice(ini, fimObj), dados = null;
+    const st = dic.indexOf('stream');
+    if (st >= 0){
+      dic = dic.slice(0, st);
+      const L = /\/Length (\d+)/.exec(dic), d0 = ini + st + 6 + (txt[ini+st+6] === '\r' ? 2 : 1);
+      if (L){ dados = u8.subarray(d0, d0 + (+L[1])); re.lastIndex = d0 + (+L[1]); }
+    } else re.lastIndex = fimObj;
+    objs[n] = { dic, dados };
+  }
+  return objs;
+}
+async function miniCinza(src, w = 48, h = 68){
+  const c = novoCanvas(w, h), x = ctx2d(c); x.drawImage(src, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w*h);
+  for (let i=0;i<w*h;i++) g[i] = .299*d[i*4] + .587*d[i*4+1] + .114*d[i*4+2];
+  return g;
+}
+const difer = (a, b) => { let s = 0; for (let i=0;i<a.length;i++){ const t = a[i]-b[i]; s += t*t; } return Math.sqrt(s/a.length); };
+async function recuperarAntigo(file){
+  $('#status').textContent = "PDF antigo: procurando produto e logo…";
+  const u8 = new Uint8Array(await file.arrayBuffer()), objs = lerObjetos(u8);
+  const ref = o => +((/(\d+) 0 R/.exec(o) || [])[1]);
+  const raiz = Object.values(objs).find(o => /\/Type \/Catalog/.test(o.dic));
+  const kids = raiz && objs[ref(/\/Pages (\d+ 0 R)/.exec(raiz.dic)?.[1] || "")];
+  if (!kids){ falhaAntigo(file); return; }
+  const pags = [...kids.dic.matchAll(/(\d+) 0 R/g)].map(m => objs[+m[1]]).filter(Boolean);
+  const achados = [];                                  // {prod, x,y,w,h, img} por pagina de medidas
+  const fundos = {};
+  for (const pg of pags){
+    const xo = {}; for (const m of (/\/XObject << ([^>]*) >>/.exec(pg.dic)?.[1] || "").matchAll(/\/(\w+) (\d+) 0 R/g)) xo[m[1]] = +m[2];
+    const cont = objs[ref(/\/Contents (\d+ 0 R)/.exec(pg.dic)?.[1] || "")];
+    if (!cont || !xo.F || !cont.dados) continue;
+    const ops = [...new TextDecoder('latin1').decode(cont.dados).matchAll(/q ([\d.]+) 0 0 ([\d.]+) ([\d.-]+) ([\d.-]+) cm \/(A\d+) Do Q/g)]
+      .map(m => ({ w: +m[1], h: +m[2], x: +m[3], y: A4H - (+m[4]) - (+m[2]), id: xo[m[5]] }));
+    if (!ops.length) continue;
+    // candidatos: produtos cuja area da pagina de medidas contem as logos desta pagina
+    const cands = Object.values(CAT).filter(pr => pr.area_medida && ops.every(o => {
+      const [mx, my, mw, mh] = pr.area_medida, dentro = (o.x >= mx-2 && o.y >= my-2 && o.x+o.w <= mx+mw+2 && o.y+o.h <= my+mh+2);
+      const naAba = (pr.area2_medida || []).some(([ax, ay, aw, ah]) => o.x >= ax-2 && o.y >= ay-2 && o.x+o.w <= ax+aw+2 && o.y+o.h <= ay+ah+2);
+      return dentro || naAba;
+    }));
+    if (!cands.length) continue;
+    const jpg = objs[xo.F];
+    const fundo = await createImageBitmap(new Blob([jpg.dados], { type: 'image/jpeg' })), gF = await miniCinza(fundo);
+    let melhor = null;
+    for (const pr of cands){
+      try { const d = difer(gF, await miniCinza(await asset(pr, 'medidas.jpg'))); if (!melhor || d < melhor.d) melhor = { pr, d }; } catch(e){}
+    }
+    if (!melhor || melhor.d > 40) continue;            // nao e pagina de medidas
+    const [mx, my, mw, mh] = melhor.pr.area_medida;
+    const prin = ops.filter(o => o.x >= mx-2 && o.y >= my-2 && o.x+o.w <= mx+mw+2 && o.y+o.h <= my+mh+2).sort((a, b) => b.w*b.h - a.w*a.h)[0];
+    if (prin) achados.push({ prod: melhor.pr, ...prin });
+  }
+  if (!achados.length){ falhaAntigo(file); return; }
+  // logo: a imagem da pagina de medidas (silhueta numa cor so). Usa a transparencia e pinta de preto.
+  const L = achados[0], im = objs[L.id], sm = objs[ref(/\/SMask (\d+ 0 R)/.exec(im.dic)?.[1] || "")];
+  const W = +/\/Width (\d+)/.exec(im.dic)[1], H = +/\/Height (\d+)/.exec(im.dic)[1];
+  const al = await inflar(sm.dados), c = novoCanvas(W, H), x = ctx2d(c), id = x.createImageData(W, H);
+  for (let i=0;i<W*H;i++) id.data[i*4+3] = al[i];
+  x.putImageData(id, 0, 0);
+  const nome = file.name.replace(/\.pdf$/i, '') + " (logo recuperada).png";
+  const png = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  // pedido: produtos achados, todas as cores, tamanho e altura medidos na pagina de medidas
+  const prods = {};
+  for (const a of achados){
+    if (prods[a.prod.chave]) continue;
+    const pr = a.prod, [mx, my, mw, mh] = pr.area_medida, cm = pr.area_cm;
+    const k = Math.min(mw/cm[0], mh/cm[1]), oy = (mh - cm[1]*k)/2;
+    const wc = a.w/k, hc = a.h/k, yc = (a.y - my - oy)/k;
+    const tam = Math.round(Math.max(10, Math.min(100, Math.max(wc/cm[0], hc/cm[1])*100)));
+    const pos = cm[1] - hc > 0.05 ? Math.round(Math.max(0, Math.min(100, yc/(cm[1]-hc)*100))) : 50;
+    const st = stPadrao(pr); st.ativo = true; st.aj[0] = { ori: "geral", tam, pos };
+    prods[pr.chave] = { ...st, cores: [...st.cores] };
+  }
+  const base = file.name.replace(/\.pdf$/i, '');
+  const cliente = base.replace(/^espelho\s+layout\s*/i, '').replace(/\s*\d{1,2}[-\/.]\d{1,2}[-\/.]\d{2,4}\s*$/, '').trim();
+  const campos = {}; CAMPOS.forEach(id => campos[id] = $('#'+id).value);
+  Object.assign(campos, { texto: "", ori0: "h", modo: "padrao", negrito: $('#negrito').checked });
+  await aplicarPedido({ id: null, criado: null, cliente, tituloManual: false, titulo: "", campos,
+    logos: [{ nome, img: png, raw: null }, null], prods, produtos: [] });
+  pedidoAtual = null; criadoAtual = null;
+  avisoPdf = `PDF antigo: recuperei ${Object.keys(prods).length} produto(s) e a logo numa cor só. Confira as cores marcadas, o texto e a logo colorida (se tinha), e ajuste.`;
+}
+function falhaAntigo(file){
+  $('#status').textContent = `Não consegui recuperar "${file.name}": ele não tem página de medidas do gerador. Suba a logo do cliente de novo.`;
 }
 $('#bPdf').onclick = () => { $('#arqPdf').value = ""; $('#arqPdf').click(); };
 $('#arqPdf').onchange = e => { const f = e.target.files[0]; if (f) abrirPdf(f); };
