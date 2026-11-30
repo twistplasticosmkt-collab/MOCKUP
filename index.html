@@ -157,7 +157,7 @@
 <div class="app">
 <nav class="menu">
   <button class="on" title="Gerador de Mockup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Gerador de Mockup</span></button>
-  <button id="bPrep" title="Preparar a logo do cliente (tirar fundo, 2D, alta qualidade)" onclick="location.href='preparar.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5z"/></svg><span>Preparar logo</span></button>
+  <button title="Shakeira 600 ml em 4 vistas" onclick="location.href='shakeira.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h8l-1 15H9z"/><path d="M7 3h10v3H7z"/></svg><span>Shakeira 4 vistas</span></button>
   <button id="bHist" title="Pedidos salvos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Pedidos salvos</span></button>
   <button id="bPdf" title="Abrir um PDF gerado aqui para alterar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3-3 3 3"/></svg><span>Abrir PDF</span></button>
   <input type="file" id="arqPdf" accept=".pdf,application/pdf" hidden>
@@ -175,8 +175,8 @@
   <div class="bloco">
     <h2><span class="n">2</span>Envie sua logo</h2>
     <div class="logos">
-      <div class="drop" id="drop0"><b>Logo 1</b><span class="dica mut">Arraste ou clique para enviar</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span></div>
-      <div class="drop" id="drop1"><button class="tirar" title="Tirar a logo 2">✕</button><b>Logo 2 <span class="mut">(opcional)</span></b><span class="dica mut">ex.: Instagram</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span></div>
+      <div class="drop" id="drop0"><b>Logo 1</b><span class="dica mut">Arraste, clique ou cole (Ctrl+V)</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span></div>
+      <div class="drop" id="drop1"><button class="tirar" title="Tirar a logo 2">✕</button><b>Logo 2 <span class="mut">(opcional)</span></b><span class="dica mut">ex.: Instagram · Ctrl+V com o mouse aqui</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span></div>
     </div>
     <button class="prep" data-n="0"></button><button class="prep" data-n="1"></button>
     <input type="file" id="arq" accept=".png,.jpg,.jpeg,.webp,.svg,image/*" hidden>
@@ -1151,6 +1151,19 @@ $('#ori2').addEventListener('input', agendar);
 
 document.querySelectorAll('input[name=modo], #corUnica, #giro, #modo2, #modoT').forEach(el => el.addEventListener('input', agendar));
 montarProdutos(); visibilidade(); resumoMedidas();
+/* Ctrl+V: cola a logo direto. Vai para a Logo 2 se o mouse estiver em cima do quadro dela; senao, Logo 1. */
+let alvoCola = 0;
+$('#drop0').addEventListener('mouseenter', () => alvoCola = 0);
+$('#drop1').addEventListener('mouseenter', () => alvoCola = 1);
+$('#drop1').addEventListener('mouseleave', () => alvoCola = 0);
+document.addEventListener('paste', e => {
+  const it = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && (/^image\//.test(i.type) || /pdf/.test(i.type)));
+  if (!it) return;                                   // texto normal: deixa colar no campo
+  e.preventDefault();
+  const f = it.getAsFile(), nome = f.name && f.name !== 'image.png' ? f.name : `logo colada ${alvoCola + 1}.png`;
+  receber(new File([f], nome, { type: f.type }), alvoCola);
+});
+
 /* ---------- historico de pedidos (IndexedDB, fica neste navegador) ---------- */
 let pedidoAtual = null, criadoAtual = null;
 const CAMPOS = ['texto', 'fonte', 'ori0', 'ori1', 'ori2', 'modo2', 'modoT', 'giro', 'corUnica'];
