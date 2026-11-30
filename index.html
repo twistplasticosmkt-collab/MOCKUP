@@ -157,6 +157,7 @@
 <div class="app">
 <nav class="menu">
   <button class="on" title="Gerador de Mockup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span>Gerador de Mockup</span></button>
+  <button id="bPrep" title="Preparar a logo do cliente (tirar fundo, 2D, alta qualidade)" onclick="location.href='preparar.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5z"/></svg><span>Preparar logo</span></button>
   <button id="bHist" title="Pedidos salvos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Pedidos salvos</span></button>
   <button id="bPdf" title="Abrir um PDF gerado aqui para alterar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3-3 3 3"/></svg><span>Abrir PDF</span></button>
   <input type="file" id="arqPdf" accept=".pdf,application/pdf" hidden>
@@ -1580,13 +1581,21 @@ const atualizarSegs = () => segs.forEach(f => f());
 
 /* logo que veio da pagina "Preparar logo" */
 try {
-  const vindo = localStorage.getItem('logoPreparada');
-  if (vindo){
-    localStorage.removeItem('logoPreparada');
-    const v = JSON.parse(vindo);
-    const blob = v.tipo === 'svg' ? new Blob([v.dados], { type: 'image/svg+xml' }) : (() => { const b = atob(v.dados.split(',')[1]), u = new Uint8Array(b.length); for (let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return new Blob([u], { type: 'image/png' }); })();
-    receber(new File([blob], v.nome, { type: blob.type }), 0);
-  }
+  // logo que veio da pagina "Preparar logo" (ja tratada: entra direto, sem mexer)
+  const r = indexedDB.open('twistPassagem', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('x');
+  r.onsuccess = () => {
+    const db = r.result, t = db.transaction('x', 'readwrite'), st = t.objectStore('x'), g = st.get('logo');
+    g.onsuccess = async () => {
+      const v = g.result; if (!v) return;
+      st.delete('logo');
+      const n = v.n === 1 ? 1 : 0, file = new File([v.blob], v.nome, { type: 'image/png' });
+      const canvas = await blobCanvas(v.blob);
+      raw[n] = { canvas, svg: false, file, cfg: {} };
+      aplicarLogo(n, { canvas, nome: v.nome });
+      if (n === 1) visibilidade();
+    };
+  };
 } catch(e){}
 }
 </script>
