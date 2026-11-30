@@ -71,6 +71,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 .barra select.vel{width:auto;min-width:190px}
 .modal .acoes{display:flex;gap:8px}
 .modal .acoes a{text-decoration:none}
+.modal video{display:block}
 .modal img#out{width:auto;max-width:100%;max-height:72vh;margin:0 auto}
 .btn.pri:hover{background:#a50d25}
 @media(max-width:1200px){.app{grid-template-columns:64px 1fr}.menu a span{display:none}.menu a{justify-content:center}}
@@ -93,7 +94,8 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
       <option value="rapida">Rápida · 2,5 s por volta</option>
       <option value="turbo">Muito rápida · 1,5 s por volta</option>
     </select>
-    <button class="btn" id="gif360">GIF 360°</button>
+    <button class="btn" id="gif360">Baixar GIF</button>
+    <button class="btn pri" id="mp4360" title="Vídeo MP4 que gira sozinho no WhatsApp">Baixar MP4</button>
 </div>
 
 <div class="board" id="board"><canvas id="cv" aria-label="Prancha com as 4 vistas da shakeira"></canvas></div>
@@ -133,6 +135,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 <div class="modal" id="modal" role="dialog" aria-label="Imagem para salvar"><div>
   <div class="row" style="justify-content:space-between;margin-bottom:10px"><strong id="tituloModal">Prancha pronta</strong><span class="acoes"><a class="btn pri" id="baixar" href="#" download>Baixar</a><button class="btn" id="close">Fechar</button></span></div>
   <img id="out" alt="Prancha das 4 vistas">
+  <video id="outV" muted loop autoplay playsinline style="display:none;max-width:100%;max-height:72vh;margin:0 auto;border-radius:8px;background:#fff"></video>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -268,9 +271,11 @@ $("clearArt").addEventListener("click",()=>{img=null;$("artName").textContent="S
 $("board").addEventListener("dragover",e=>e.preventDefault());
 $("board").addEventListener("drop",e=>{e.preventDefault();loadFile(e.dataTransfer.files[0]);});
 
-function mostrarModal(url,nome,titulo,rotulo){$("out").src=url;const a=$("baixar");a.href=url;a.download=nome;a.textContent=rotulo;$("tituloModal").textContent=titulo;$("modal").classList.add("on");}
+function mostrarModal(url,nome,titulo,rotulo,video){
+  const im=$("out"),v=$("outV");im.style.display=video?"none":"";v.style.display=video?"":"none";
+  if(video){v.src=url;v.play().catch(()=>{});}else{v.pause();v.removeAttribute("src");im.src=url;}const a=$("baixar");a.href=url;a.download=nome;a.textContent=rotulo;$("tituloModal").textContent=titulo;$("modal").classList.add("on");}
 $("save").addEventListener("click",()=>mostrarModal(cv.toDataURL("image/png"),"Shakeira 600ml 4 vistas.png","Prancha pronta","Baixar imagem"));
-$("close").addEventListener("click",()=>$("modal").classList.remove("on"));
+$("close").addEventListener("click",()=>{$("modal").classList.remove("on");$("outV").pause();});
 $("modal").addEventListener("click",e=>{if(e.target.id==="modal")$("modal").classList.remove("on")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")$("modal").classList.remove("on")});
 $("copyImg").addEventListener("click",()=>{
@@ -379,6 +384,73 @@ async function gerarGif(){
   finally{btn.disabled=false;btn.textContent=txt;$("velGif").disabled=false;}
 }
 $("gif360").addEventListener("click",gerarGif);
+/* ---------- Vídeo MP4 360° (H.264) — o WhatsApp mostra GIF como foto parada, MP4 ele toca ---------- */
+const MP4_FPS=30, MP4_VOLTAS=3;
+function caixa(tipo,...partes){let n=8;for(const p of partes)n+=p.length;const o=new Uint8Array(n),dv=new DataView(o.buffer);dv.setUint32(0,n);for(let i=0;i<4;i++)o[4+i]=tipo.charCodeAt(i);let k=8;for(const p of partes){o.set(p,k);k+=p.length;}return o;}
+function bytes(...vals){const o=[];for(const [t,v] of vals){if(t==="u8")o.push(v&255);else if(t==="u16")o.push(v>>8&255,v&255);else if(t==="u32")o.push(v>>>24&255,v>>16&255,v>>8&255,v&255);else if(t==="s")for(const c of v)o.push(c.charCodeAt(0));else if(t==="z")for(let i=0;i<v;i++)o.push(0);}return new Uint8Array(o);}
+const MATRIZ=[["u32",0x10000],["u32",0],["u32",0],["u32",0],["u32",0x10000],["u32",0],["u32",0],["u32",0],["u32",0x40000000]];
+function montarMp4(amostras,avcC,W,H,escala,delta){
+  const N=amostras.length,durT=N*delta,durMs=Math.round(durT*1000/escala);
+  const ftyp=caixa("ftyp",bytes(["s","isom"],["u32",0x200],["s","isomiso2avc1mp41"]));
+  const tamanhos=new Uint8Array(N*4),dvT=new DataView(tamanhos.buffer);amostras.forEach((a,i)=>dvT.setUint32(i*4,a.dados.length));
+  const chaves=amostras.map((a,i)=>a.chave?i+1:0).filter(Boolean);
+  const moov=off=>caixa("moov",
+    caixa("mvhd",bytes(["u32",0],["u32",0],["u32",0],["u32",1000],["u32",durMs],["u32",0x10000],["u16",0x100],["z",10],...MATRIZ,["z",24],["u32",2])),
+    caixa("trak",
+      caixa("tkhd",bytes(["u32",3],["u32",0],["u32",0],["u32",1],["u32",0],["u32",durMs],["z",8],["u16",0],["u16",0],["u16",0],["u16",0],...MATRIZ,["u32",W<<16],["u32",H<<16])),
+      caixa("mdia",
+        caixa("mdhd",bytes(["u32",0],["u32",0],["u32",0],["u32",escala],["u32",durT],["u16",0x55C4],["u16",0])),
+        caixa("hdlr",bytes(["u32",0],["u32",0],["s","vide"],["z",12],["s","VideoHandler"],["u8",0])),
+        caixa("minf",
+          caixa("vmhd",bytes(["u32",1],["z",8])),
+          caixa("dinf",caixa("dref",bytes(["u32",0],["u32",1]),caixa("url ",bytes(["u32",1])))),
+          caixa("stbl",
+            caixa("stsd",bytes(["u32",0],["u32",1]),caixa("avc1",bytes(["z",6],["u16",1],["z",16],["u16",W],["u16",H],["u32",0x480000],["u32",0x480000],["u32",0],["u16",1],["z",32],["u16",0x18],["u16",0xFFFF]),caixa("avcC",avcC))),
+            caixa("stts",bytes(["u32",0],["u32",1],["u32",N],["u32",delta])),
+            caixa("stss",bytes(["u32",0],["u32",chaves.length],...chaves.map(k=>["u32",k]))),
+            caixa("stsc",bytes(["u32",0],["u32",1],["u32",1],["u32",N],["u32",1])),
+            caixa("stsz",bytes(["u32",0],["u32",0],["u32",N]),tamanhos),
+            caixa("stco",bytes(["u32",0],["u32",1],["u32",off])))))));
+  const m0=moov(0),off=ftyp.length+m0.length+8;
+  let total=0;for(const a of amostras)total+=a.dados.length;
+  const cab=new Uint8Array(8);new DataView(cab.buffer).setUint32(0,total+8);cab.set([109,100,97,116],4);
+  return new Blob([ftyp,moov(off),cab,...amostras.map(a=>a.dados)],{type:"video/mp4"});
+}
+async function codecH264(W,H){
+  if(typeof VideoEncoder==="undefined")throw new Error("este navegador não grava vídeo — use o Chrome ou o Edge atualizados");
+  for(const codec of["avc1.4D0028","avc1.42E028","avc1.640028"]){
+    const cfg={codec,width:W,height:H,bitrate:5000000,framerate:MP4_FPS,avc:{format:"avc"}};
+    try{if((await VideoEncoder.isConfigSupported(cfg)).supported)return cfg;}catch(e){}
+  }
+  throw new Error("o navegador não tem codificador H.264");
+}
+async function gerarMp4(){
+  const btn=$("mp4360");btn.disabled=true;$("gif360").disabled=true;$("velGif").disabled=true;const txt=btn.textContent;
+  try{
+    const vel=VEL_GIF[$("velGif").value]||VEL_GIF.normal,seg=vel.n*vel.d/100,nq=Math.round(seg*MP4_FPS);
+    for(const k of["cup","lid","cap"])if(!RC[k]||RC[k].hex!==state[k])RC[k]={hex:state[k],c:recolor(k,state[k])};
+    const cfg=await codecH264(GIF_S,GIF_S),pedacos=[];let avcC=null,erro=null;
+    const enc=new VideoEncoder({output:(ch,meta)=>{if(meta&&meta.decoderConfig&&meta.decoderConfig.description&&!avcC)avcC=new Uint8Array(meta.decoderConfig.description.slice?meta.decoderConfig.description.slice(0):meta.decoderConfig.description);const d=new Uint8Array(ch.byteLength);ch.copyTo(d);pedacos.push({dados:d,chave:ch.type==="key"});},error:e=>{erro=e;}});
+    enc.configure(cfg);
+    for(let i=0;i<nq;i++){
+      if(erro)throw erro;
+      btn.textContent=`Gravando ${i+1}/${nq}…`;await new Promise(r=>setTimeout(r,0));
+      const q=quadro360(i*360/nq);
+      const f=new VideoFrame(q.c,{timestamp:Math.round(i*1e6/MP4_FPS),duration:Math.round(1e6/MP4_FPS)});
+      enc.encode(f,{keyFrame:i===0||i%(MP4_FPS*2)===0});f.close();
+      while(enc.encodeQueueSize>4)await new Promise(r=>setTimeout(r,5));
+    }
+    await enc.flush();enc.close();if(erro)throw erro;
+    if(!avcC||!pedacos.length||!pedacos[0].chave)throw new Error("o codificador não devolveu o vídeo");
+    // repete a volta: cada volta começa num quadro-chave, então os mesmos dados servem de novo
+    const amostras=[];for(let v=0;v<MP4_VOLTAS;v++)amostras.push(...pedacos);
+    const blob=montarMp4(amostras,avcC,GIF_S,GIF_S,MP4_FPS*1000,1000),url=URL.createObjectURL(blob);
+    mostrarModal(url,`Shakeira 600ml 360 ${vel.nome}.mp4`,`Vídeo pronto · ${vel.s} por volta · ${MP4_VOLTAS} voltas · ${(blob.size/1048576).toFixed(1)} MB`,"Baixar MP4",true);
+  }catch(e){toast("Não consegui gerar o vídeo: "+(e.message||e));}
+  finally{btn.disabled=false;btn.textContent=txt;$("gif360").disabled=false;$("velGif").disabled=false;}
+}
+$("mp4360").addEventListener("click",gerarMp4);
+
 
 syncColors();drawTex();
 loadLayers().then(()=>{render();return document.fonts?document.fonts.ready:null}).then(sampleArt);
