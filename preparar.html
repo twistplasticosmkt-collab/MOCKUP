@@ -81,7 +81,7 @@
     <h2><span class="n">1</span>Logo do cliente</h2>
     <div class="drop" id="drop">
       <svg viewBox="0 0 24 24" fill="none" stroke="#1c1f27" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.6 4.6 0 0 1-.6-9.2A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>
-      <b>Arraste ou clique para enviar</b><span class="mut">PNG, JPG, WEBP ou PDF (ex.: arquivo do Corel)</span>
+      <b>Arraste, clique ou cole (Ctrl+V)</b><span class="mut">PNG, JPG, WEBP ou PDF (ex.: arquivo do Corel)</span>
       <span class="mut" id="nomeArq"></span>
     </div>
     <input type="file" id="arq" accept=".png,.jpg,.jpeg,.webp,.pdf,image/*,application/pdf" hidden>
@@ -115,6 +115,9 @@
     <div class="sub">Sensibilidade do fundo</div>
     <div class="linha"><span class="mut">pega menos</span><input type="range" id="sens" min="0" max="100" value="75"><span class="mut">pega mais</span></div>
     <div class="mut">Sobrou brilho ou sombra em volta? Diminua. Sumiu parte da logo? Aumente.</div>
+    <div class="sub">Fechar falhas</div>
+    <div class="linha"><span class="mut">nada</span><input type="range" id="fal" min="0" max="100" value="15"><span class="mut">muito</span></div>
+    <div class="mut">Logo saiu com riscos ou buracos por causa de brilho? Aumente. Letras grudando? Diminua.</div>
     <div class="sub">Tirar sujeira</div>
     <div class="linha"><span class="mut">nada</span><input type="range" id="suj" min="0" max="100" value="30"><span class="mut">muita</span></div>
   </div>
@@ -132,7 +135,7 @@
       <div class="seg" id="segFundo"><button data-v="xadrez" class="on">Transparente</button><button data-v="branco">Branco</button><button data-v="escuro">Escuro</button></div>
     </div>
     <div class="vis xadrez" id="vis">
-      <div class="vazio" id="vazio">Envie a logo do cliente para começar.</div>
+      <div class="vazio" id="vazio">Envie a logo do cliente ou cole com Ctrl+V.</div>
       <canvas id="cvOut" style="display:none"></canvas>
       <div id="pdfBox"><canvas id="cvPdf"></canvas><div id="sel"></div></div>
       <div class="ocupado" id="ocupado">Preparando…</div>
@@ -172,6 +175,7 @@ seg('segFundo', 'fundo', () => { $('#vis').className = 'vis ' + op.fundo; });
 let tmr; const agendar = (tudo) => { clearTimeout(tmr); tmr = setTimeout(() => refazer(tudo), 250); };
 $('#sens').oninput = () => agendar(true);
 $('#suj').oninput = () => agendar(true);
+$('#fal').oninput = () => agendar(true);
 
 /* ---------- entrada ---------- */
 $('#drop').onclick = () => { $('#arq').value = ""; $('#arq').click(); };
@@ -181,6 +185,12 @@ $('#arq').onchange = e => e.target.files[0] && receber(e.target.files[0]);
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) receber(f); });
 
+document.addEventListener('paste', e => {
+  const it = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && /^image\/|pdf/.test(i.type));
+  if (!it) return;
+  e.preventDefault(); const f = it.getAsFile();
+  receber(new File([f], f.name && f.name !== 'image.png' ? f.name : 'logo colada.png', { type: f.type }));
+});
 async function receber(f){
   $('#nomeArq').textContent = f.name; nomeBase = f.name.replace(/\.[^.]+$/, '');
   editadas = {};
@@ -295,7 +305,7 @@ function componentes(m, W, H){
 
 function analisar(fonte, bgFixo, alfaFixo){
   // trabalha entre 1200 e 1800 px no lado maior
-  const L = Math.max(fonte.width, fonte.height), alvo = Math.max(1200, Math.min(1800, L)), k = alvo / L;
+  const L = Math.max(fonte.width, fonte.height), alvo = Math.max(1400, Math.min(2200, L)), k = alvo / L;
   const W = Math.round(fonte.width*k), H = Math.round(fonte.height*k), N = W*H;
   const c = novoCanvas(W, H), x = ctx2d(c); x.imageSmoothingQuality = 'high'; x.drawImage(fonte, 0, 0, W, H);
   const d = x.getImageData(0, 0, W, H).data;
@@ -324,25 +334,42 @@ function analisar(fonte, bgFixo, alfaFixo){
     dist[p] = v; hist[v|0]++; tot++;
   }
   const T0 = temAlfa ? 128 : Math.max(18, otsu(hist, tot));
+  // campo suavizado: tira o chuvisco do JPEG e a textura antes de decidir o que e logo
+  const cg = novoCanvas(W, H), xg = ctx2d(cg), ig = xg.createImageData(W, H);
+  for (let p=0;p<N;p++){ ig.data[p*4] = ig.data[p*4+1] = ig.data[p*4+2] = dist[p]; ig.data[p*4+3] = 255; }
+  xg.putImageData(ig, 0, 0);
+  const cs = novoCanvas(W, H), xs = ctx2d(cs); xs.filter = `blur(${(1.2 * Math.max(1, Math.sqrt(k))).toFixed(2)}px)`; xs.drawImage(cg, 0, 0);   // imagem pequena: suaviza mais o serrilhado
+  const ds = xs.getImageData(0, 0, W, H).data, distS = new Uint8ClampedArray(N);
+  for (let p=0;p<N;p++) distS[p] = ds[p*4];
   // tem cor alem de branco? (decide se o branco da logo vaza)
   let escuras = 0, tinta = 0;
   for (let p=0;p<N;p++) if (dist[p] > T0){ tinta++; if (lab[p*3] < 80) escuras++; }
   const claroBg = bg && (bg[0]+bg[1]+bg[2])/3 > 128;
-  return { W, H, N, d, dist, lab, bg, temAlfa, T0, claroBg, temCor: tinta && escuras / tinta > 0.15 };
+  return { W, H, N, d, dist, distS, lab, bg, temAlfa, T0, claroBg, temCor: tinta && escuras / tinta > 0.15 };
 }
 
 /* mascara final de tinta (0/1) + alfa suave, ja limpa */
 function mascara(A){
-  const { W, H, N, dist, lab, T0, temAlfa } = A;
+  const { W, H, N, distS: dist, lab, T0, temAlfa } = A;
   const fator = 1.6 - $('#sens').value/100 * 1.2;            // 0 -> 1.6x (pega menos) ... 100 -> 0.4x (pega mais)
   const T = Math.max(6, Math.min(250, T0 * fator));
   const vaza = op.branco === "vaza" || (op.branco === "auto" && temAlfa && A.temCor);
-  const m = new Uint8Array(N);
-  for (let p=0;p<N;p++){
-    let ok = dist[p] > T;
-    if (ok && vaza && lab[p*3] > 90 && Math.abs(lab[p*3+1]) < 8 && Math.abs(lab[p*3+2]) < 8) ok = false;   // branco/quase branco
-    m[p] = ok ? 1 : 0;
+  // limiar duplo: o que e forte entra; o fraco (brilho/reflexo dentro da logo) entra se estiver encostado no forte
+  const Tb = T * 0.45, m = new Uint8Array(N), pilha = new Int32Array(N); let topo = 0;
+  const branco = p => vaza && lab[p*3] > 90 && Math.abs(lab[p*3+1]) < 8 && Math.abs(lab[p*3+2]) < 8;
+  for (let p=0;p<N;p++) if (dist[p] > T && !branco(p)){ m[p] = 1; pilha[topo++] = p; }
+  while (topo){
+    const q = pilha[--topo], x = q % W, y = (q / W) | 0;
+    for (let dy=-1;dy<=1;dy++){ const yy = y+dy; if (yy<0||yy>=H) continue;
+      for (let dx=-1;dx<=1;dx++){ const xx = x+dx; if (xx<0||xx>=W) continue; const r = yy*W+xx;
+        if (!m[r] && dist[r] > Tb && !branco(r)){ m[r] = 1; pilha[topo++] = r; } } }
   }
+  // na borda de fora vale o limiar normal (nao engorda a logo); o fraco so preenche o miolo
+  { const dentro = m.slice(); morf(dentro, W, H, 2, false);
+    for (let p=0;p<N;p++) if (m[p] && !dentro[p] && dist[p] <= T) m[p] = 0; }
+  // fecha falhas finas (risco, reflexo atravessando a logo)
+  const rf = Math.round(+$('#fal').value / 100 * 0.006 * Math.max(W, H));
+  if (rf > 0){ morf(m, W, H, rf, true); morf(m, W, H, rf, false); }
   // sujeira: tira manchinhas e tapa furinhos
   const suj = +$('#suj').value / 100, minA = Math.round(N * 0.00012 * suj * suj * 4) + (suj > 0 ? 2 : 0);
   if (minA > 0){
@@ -354,6 +381,15 @@ function mascara(A){
     for (let p=0;p<N;p++) if (inv[p] && !cc.borda[cc.lab[p]] && cc.areas[cc.lab[p]] < furo) m[p] = 1;
   }
   return { m, T, vaza };
+}
+
+/* dilata (true) ou encolhe (false) a mascara num quadrado de raio r (separavel, rapido) */
+function morf(m, W, H, r, dil){
+  const t = new Uint8Array(W*H), v = dil ? 1 : 0;
+  for (let y=0;y<H;y++){ const o = y*W; let cnt = 0;
+    for (let x=-r;x<W;x++){ const a = x+r; if (a < W && m[o+a] === v) cnt++; const b = x-r-1; if (b >= 0 && m[o+b] === v) cnt--; if (x >= 0) t[o+x] = cnt > 0 ? v : 1-v; } }
+  for (let x=0;x<W;x++){ let cnt = 0;
+    for (let y=-r;y<H;y++){ const a = y+r; if (a < H && t[a*W+x] === v) cnt++; const b = y-r-1; if (b >= 0 && t[b*W+x] === v) cnt--; if (y >= 0) m[y*W+x] = cnt > 0 ? v : 1-v; } }
 }
 
 /* cores chapadas: k-means em Lab e junta as parecidas */
@@ -419,7 +455,7 @@ function ampliarMascara(src, W, H, F, limiar){
   const s = F / Math.max(W, H), OW = Math.round(W*s), OH = Math.round(H*s);
   const c = novoCanvas(OW, OH), x = ctx2d(c);
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-  x.filter = `blur(${Math.max(0.6, s*0.55).toFixed(2)}px)`;
+  x.filter = `blur(${Math.max(0.7, s*0.9).toFixed(2)}px)`;
   x.drawImage(src, 0, 0, OW, OH); x.filter = 'none';
   const id = x.getImageData(0, 0, OW, OH), a = id.data, G = Math.max(2, s*1.6);
   for (let i=3;i<a.length;i+=4){ const v = ((a[i]/255 - limiar) * G + 0.5); a[i] = v <= 0 ? 0 : v >= 1 ? 255 : v*255; }
