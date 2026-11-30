@@ -703,9 +703,20 @@ async function paginaCores(S, prod, pagina, ids, fc, info, R){
   ctx.globalCompositeOperation = 'source-over';
   const lay = layoutCm(prod, fc.slots, prod.area_cm);
   const layAba = fc.aba && prod.area2_cm ? layoutCm(prod, [fc.aba], prod.area2_cm, ABA) : null;
-  for (const [it, x0, y0, k] of pos){
-    const [fx, fy] = it.foto, rel = a => [a[0]-fx, a[1]-fy, a[2], a[3]];
-    logoNaArea(ctx, S, prod, it, lay, prod.area_cm, rel(it.area), k, [x0, y0], false, artes, R);   // logo plana, sem curvar
+  // garrafas da mesma fileira: area de impressao com o mesmo topo e a mesma altura na pagina (logos e textos alinhados)
+  const pa = pos.map(([it, x0, y0, k]) => ({ t: y0 + (it.area[1]-it.foto[1])*k, h: it.area[3]*k }));
+  const med = v => { const o = [...v].sort((a,b) => a-b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m-1]+o[m])/2; };
+  const usados = new Set();
+  pa.forEach((x, i) => {
+    if (usados.has(i)) return;
+    const meio = x.t + x.h/2, grupo = pa.map((y, j) => j).filter(j => !usados.has(j) && Math.abs(pa[j].t + pa[j].h/2 - meio) < x.h*0.25);
+    const T = med(grupo.map(j => pa[j].t)), B = med(grupo.map(j => pa[j].t + pa[j].h));
+    grupo.forEach(j => { usados.add(j); pa[j].T = T; pa[j].H = B - T; });
+  });
+  for (let i = 0; i < pos.length; i++){
+    const [it, x0, y0, k] = pos[i], [fx, fy] = it.foto, rel = a => [a[0]-fx, a[1]-fy, a[2], a[3]];
+    const ar = [it.area[0]-fx, (pa[i].T - y0)/k, it.area[2], pa[i].H/k];
+    logoNaArea(ctx, S, prod, it, lay, prod.area_cm, ar, k, [x0, y0], false, artes, R);   // logo plana, sem curvar
     if (layAba && it.area2) logoNaArea(ctx, S, prod, it, layAba, prod.area2_cm, rel(it.area2), k, [x0, y0], false, artes, R);
   }
   if (fc.tag) etiqueta(ctx, c, S, fc.tag);
