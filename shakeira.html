@@ -295,14 +295,14 @@ const VEL_GIF={lenta:{n:60,d:10,s:"6 s",nome:"lenta"},normal:{n:40,d:10,s:"4 s",
 let GIF_N=40, GIF_DELAY=10;
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v-7.5)*0.9);   // dithering 4×4 suave
 /* tampa girando: 72 quadros (a cada 5°) tirados do video da tampa real, em tons de cinza para pintar na cor da tampa */
-const TAMPA={src:"imagens/shakeira_tampa.webp?v=5",n:72,cols:9,w:579,h:439,x:32,y:20,img:null,cache:new Map(),hex:null};
+const TAMPA={src:"imagens/shakeira_tampa.webp?v=7",n:72,cols:9,w:575,h:486,x:33,y:-6,img:null,cache:new Map(),hex:null};
 const comTampa=()=>$("comTampa").checked;
 function carregarTampa(){
   if(TAMPA.img)return Promise.resolve();
   return new Promise((ok,erro)=>{const i=new Image();i.onload=()=>{TAMPA.img=i;ok();};i.onerror=()=>erro(new Error("não achei imagens/shakeira_tampa.webp no site"));i.src=TAMPA.src;});
 }
 function quadroTampa(graus){
-  const n=TAMPA.n,j=((Math.round(-graus/360*n)%n)+n)%n;   // gira no mesmo sentido do copo
+  const n=TAMPA.n,j=((Math.round(graus/360*n)%n)+n)%n;   // quadros ja renderizados no sentido do copo
   if(TAMPA.hex!==state.lid){TAMPA.cache.clear();TAMPA.hex=state.lid;}
   if(TAMPA.cache.has(j))return TAMPA.cache.get(j);
   const {w,h,cols}=TAMPA,c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");

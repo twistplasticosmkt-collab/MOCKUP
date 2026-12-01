@@ -971,6 +971,8 @@ async function salvar(blob, nomeArq){
 }
 $('#gerar').onclick = async () => {
   let destino = null;
+  // a pasta de backup perde a permissao quando o navegador fecha: pede de novo aqui, no clique
+  if (typeof pasta !== 'undefined' && pasta && !pastaOk){ try { pastaOk = await permissao(pasta, true); desenharPasta(); } catch(e){} }
   if ('showSaveFilePicker' in window){                  // abre a janela para escolher onde salvar o PDF
     try {
       destino = await window.showSaveFilePicker({ id: 'pdfTwist', suggestedName: nomePdf(),
@@ -985,7 +987,9 @@ $('#gerar').onclick = async () => {
 };
 /* copia de seguranca: o PDF vai tambem para a pasta dos pedidos (subpasta "PDFs") */
 async function backupPdf(){
-  if (!ultimoPdf || typeof pasta === 'undefined' || !pasta || !pastaOk) return;
+  if (!ultimoPdf) return;
+  if (typeof pasta === 'undefined' || !pasta){ $('#status').textContent += ' · sem cópia de backup: escolha a pasta em "Pedidos salvos"'; return; }
+  if (!pastaOk){ $('#status').textContent += ` · sem cópia de backup: a pasta ${pasta.name} não foi liberada`; return; }
   try {
     const dir = await pasta.getDirectoryHandle('PDFs', { create: true });
     const fh = await dir.getFileHandle(ultimoPdf.nome, { create: true }), w = await fh.createWritable();
