@@ -1320,7 +1320,7 @@ async function aplicarPedido(p){
   tituloManual = !!p.tituloManual;
   if (tituloManual) $('#titulo').value = p.titulo; else autoTitulo();       // sem titulo manual: sai com a data de hoje
   for (const [chave, prod] of Object.entries(CAT)){
-    const sv = p.prods[chave], novo = stPadrao(prod);
+    const sv = p.prods[chave] || (chave === 'shakeira600n' ? p.prods.shakeira600 : null), novo = stPadrao(prod);   // pedidos antigos da shakeira 600 abrem na nova
     if (sv) Object.assign(novo, sv, { cores: new Set(sv.cores), ink: { ...sv.ink }, aj: sv.aj.map(a => ({ ...a })), marm: { ...sv.marm } });
     Object.assign(est.prods[chave], novo);            // mesmo objeto: os controles do card continuam ligados a ele
     sincronizarProduto(chave);
