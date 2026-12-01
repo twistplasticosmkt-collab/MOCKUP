@@ -113,7 +113,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     <p class="note" id="artName" style="margin-top:0">Exemplo carregado. Use PNG com fundo transparente.</p>
     <div style="margin-top:8px"><select id="mode" aria-label="Aplicação da arte">
       <option value="front">Frente (1 posição)</option>
-      <option value="both">Frente e verso</option>
+      <option value="both">Frente e verso (arte com 2 lados: esquerda = frente, direita = verso)</option>
       <option value="wrap">Envolvente 360°</option>
     </select></div>
     <div id="fitBox" style="margin-top:8px"><select id="fit" aria-label="Ajuste da arte 360°">
@@ -188,9 +188,44 @@ function drawTex(){
     const shift=state.rot/360*TW;
     const put=cx=>{const w=state.w*PXCM,h=w*img.height/img.width,cy=h>=TH?TH/2:h/2+(TH-h)*(1-state.y/100);for(const d of[-TW,0,TW])g.drawImage(img,cx+d-w/2,cy-h/2,w,h);};
     if(state.mode==="wrap"){const x0=((shift%TW)+TW)%TW;let h=TH,cy=TH/2;if(state.fit==="keep"){h=TW*img.height/img.width;cy=h>=TH?TH/2:h/2+(TH-h)*(1-state.y/100);}g.drawImage(img,x0,cy-h/2,TW,h);g.drawImage(img,x0-TW,cy-h/2,TW,h);}
-    else{put(TW/2+shift);if(state.mode==="both")put(TW/2+shift+TW/2);}
+    else if(state.mode==="both"){
+      const pt=partesArte(img);
+      if(pt){ // arte com os dois lados no mesmo arquivo: parte da esquerda na frente, da direita no verso
+        const k=state.w*PXCM/Math.max(pt[0].width,pt[1].width);
+        pt.forEach((pc,i)=>{const w=Math.min(pc.width*k,TW*0.48),h=w*pc.height/pc.width,cx=TW/2+shift+i*TW/2,cy=h>=TH?TH/2:h/2+(TH-h)*(1-state.y/100);for(const d of[-TW,0,TW])g.drawImage(pc,cx+d-w/2,cy-h/2,w,h);});
+      }else{const w0=state.w;state.w=Math.min(state.w,TW*0.48/PXCM);put(TW/2+shift);put(TW/2+shift+TW/2);state.w=w0;}   // mesma arte dos dois lados, sem encavalar
+    }
+    else put(TW/2+shift);
   }
   tdata=g.getImageData(0,0,TW,TH).data;artVer++;
+}
+/* separa uma arte que tem frente e verso lado a lado (ex.: logo à esquerda e frase à direita) */
+let partesCache=null;
+function partesArte(im){
+  if(partesCache&&partesCache.im===im)return partesCache.v;
+  let v=null;
+  try{
+    const W=Math.min(800,im.width),H=Math.max(1,Math.round(im.height*W/im.width)),c=document.createElement("canvas");c.width=W;c.height=H;
+    const g=c.getContext("2d");g.drawImage(im,0,0,W,H);const d=g.getImageData(0,0,W,H).data;
+    let transp=false;for(let k=3;k<d.length;k+=4)if(d[k]<20){transp=true;break;}   // PNG transparente: branco é arte (ex.: texto branco)
+    const cheio=k=>d[k+3]>20&&(transp||!(d[k]>242&&d[k+1]>242&&d[k+2]>242));
+    const tem=new Uint8Array(W);let y0=H,y1=0;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=(y*W+x)*4;if(cheio(k)){tem[x]=1;if(y<y0)y0=y;if(y>y1)y1=y;}}
+    let x0=0;while(x0<W&&!tem[x0])x0++;let x1=W-1;while(x1>0&&!tem[x1])x1--;
+    let melhor=0,ini=-1,a=-1;
+    for(let x=x0;x<=x1;x++){if(!tem[x]){if(a<0)a=x;if(x-a+1>melhor){melhor=x-a+1;ini=a;}}else a=-1;}
+    if(x1>x0&&melhor>=0.08*(x1-x0)){                 // vão vazio grande no meio: são duas artes
+      const corte=ini+melhor/2,f=im.width/W,parte=(xa,xb)=>{
+        let ya=H,yb=0;for(let y=0;y<H;y++)for(let x=xa;x<=xb;x++){const k=(y*W+x)*4;if(cheio(k)){if(y<ya)ya=y;if(y>yb)yb=y;break;}}
+        let xl=xa;while(!tem[xl])xl++;let xr=xb;while(!tem[xr])xr--;
+        const sx=Math.max(0,Math.floor(xl*f)-2),sy=Math.max(0,Math.floor(ya*f)-2),sw=Math.min(im.width-sx,Math.ceil((xr-xl+1)*f)+4),sh=Math.min(im.height-sy,Math.ceil((yb-ya+1)*f)+4);
+        const o=document.createElement("canvas");o.width=sw;o.height=sh;const og=o.getContext("2d");og.drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
+        if(!transp){const od=og.getImageData(0,0,sw,sh);for(let k=0;k<od.data.length;k+=4)if(od.data[k]>242&&od.data[k+1]>242&&od.data[k+2]>242)od.data[k+3]=0;og.putImageData(od,0,0);}
+        return o;};
+      v=[parte(x0,Math.floor(corte)),parte(Math.ceil(corte),x1)];
+    }
+  }catch(e){v=null;}
+  partesCache={im,v};return v;
 }
 function sampleArt(){
   const c=document.createElement("canvas");c.width=800;c.height=900;const g=c.getContext("2d");
@@ -519,5 +554,6 @@ syncColors();drawTex();
 loadLayers().then(()=>{render();return document.fonts?document.fonts.ready:null}).then(sampleArt);
 }
 </script>
+<script src="tutorial.js"></script>
 </body>
 </html>
