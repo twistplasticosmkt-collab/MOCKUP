@@ -236,7 +236,7 @@
   <input type="search" id="hBusca" placeholder="Buscar pelo cliente ou título…">
   <div id="hPasta" class="pastabar"></div>
   <div class="lst" id="hLista"></div>
-  <input type="file" id="hArq" accept=".json,application/json" hidden>
+  <input type="file" id="hArq" accept=".json,application/json,.pdf,application/pdf" multiple hidden>
 </div></div>
 <div id="modal"><div class="box">
   <div>
@@ -1379,12 +1379,29 @@ $('#hExp').onclick = async () => {
 };
 $('#hImp').onclick = () => { $('#hArq').value = ""; $('#hArq').click(); };
 $('#hArq').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try {
-    const j = JSON.parse(await f.text()); if (!j.twistMockup || !Array.isArray(j.pedidos)) throw new Error("Este arquivo não é um backup do gerador.");
-    for (const p of j.pedidos){ const q = await trocarImagens(p, urlBlob); await armPut(q, true); }
-    await listarPedidos();
-  } catch(err){ $('#hLista').insertAdjacentHTML('afterbegin', `<div class="mut" style="color:var(--vm)">${err.message}</div>`); }
+  const fs = [...e.target.files]; if (!fs.length) return;
+  const aviso = (t, erro) => $('#hLista').insertAdjacentHTML('afterbegin', `<div class="mut" style="margin-bottom:8px${erro ? ';color:var(--vm)' : ''}">${t}</div>`);
+  const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  let ok = 0; const ruins = [], antigos = [];
+  for (const f of fs){
+    try {
+      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf'){
+        const p = await lerPedidoDoPdf(f);                     // PDF gerado aqui (inclusive os da pasta PDFs)
+        if (!p){ antigos.push(f.name); continue; }
+        if (!p.id) p.id = Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+        await armPut(p, true); ok++; continue;
+      }
+      const j = JSON.parse(await f.text());
+      const lista = j && j.twistMockup && Array.isArray(j.pedidos) ? j.pedidos     // backup exportado
+                  : j && j.id && Array.isArray(j.logos) ? [j] : null;           // arquivo de um pedido da pasta
+      if (!lista){ ruins.push(f.name); continue; }
+      for (const p of lista){ await armPut(await trocarImagens(p, urlBlob), true); ok++; }
+    } catch(err){ ruins.push(f.name); }
+  }
+  await listarPedidos();
+  if (ok) aviso(`✓ ${ok} pedido${ok > 1 ? 's' : ''} importado${ok > 1 ? 's' : ''}.`);
+  if (antigos.length) aviso(`Sem o pedido guardado dentro (PDF antigo ou de outro programa): ${esc(antigos.join(', '))}. Use "Abrir PDF" no menu para recuperar o que der.`, true);
+  if (ruins.length) aviso(`Não reconheci: ${esc(ruins.join(', '))}.`, true);
 };
 
 /* ---------- onde os pedidos ficam: pasta do computador (pode ser do Google Drive) ou, sem pasta, este navegador ---------- */
