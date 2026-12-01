@@ -23,6 +23,7 @@ header p{margin:4px 0 0;color:var(--mute);font-size:14px}
 .board.gr{background:#eceef1}
 .board canvas{display:block;width:100%;height:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:8px max(4vw,16px) 40px}
+.prev360 canvas{display:block;width:100%;max-width:420px;aspect-ratio:1;margin:4px auto 0;border-radius:10px;background:#fff;border:1px solid var(--line)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 h2{font-size:16px;margin:0 0 10px;font-weight:800;display:flex;justify-content:space-between;gap:8px}
 h2 small{font-weight:400;color:var(--mute);font-size:13px}
@@ -102,6 +103,8 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 <div class="board" id="board"><canvas id="cv" aria-label="Prancha com as 4 vistas da shakeira"></canvas></div>
 
 <div class="grid">
+  <div class="card prev360"><h2>Prévia 360° <small>como sai no GIF/MP4</small></h2><canvas id="pv360" width="420" height="420" aria-label="Prévia da shakeira girando"></canvas>
+    <label class="chk" style="margin-top:6px"><input type="checkbox" id="pvPlay" checked> Girando</label></div>
   <div class="card"><h2>Copo <small id="nCup"></small></h2><div class="sw" id="swCup"></div></div>
   <div class="card"><h2>Tampa <small id="nLid"></small></h2><div class="sw" id="swLid"></div></div>
   <div class="card"><h2>Sobretampa <small id="nCap"></small></h2><div class="sw" id="swCap"></div></div>
@@ -239,7 +242,7 @@ function render(){
   });
   $("board").className="board"+(state.bg==="t"?" tr":state.bg==="g"?" gr":"");
 }
-let raf=0;const req=(tex)=>{if(tex)drawTex();cancelAnimationFrame(raf);raf=requestAnimationFrame(render);};
+let raf=0;const req=(tex)=>{if(tex)drawTex();cancelAnimationFrame(raf);raf=requestAnimationFrame(render);pvSujo();};
 
 /* ---------- UI ---------- */
 function syncColors(){
@@ -295,21 +298,26 @@ const VEL_GIF={lenta:{n:60,d:10,s:"6 s",nome:"lenta"},normal:{n:40,d:10,s:"4 s",
 let GIF_N=40, GIF_DELAY=10;
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v-7.5)*0.9);   // dithering 4×4 suave
 /* tampa girando: 72 quadros (a cada 5°) tirados do video da tampa real, em tons de cinza para pintar na cor da tampa */
-const TAMPA={src:"imagens/shakeira_tampa.webp?v=7",n:72,cols:9,w:575,h:486,x:33,y:-6,img:null,cache:new Map(),hex:null};
+const TAMPA={src:"imagens/shakeira_tampa.webp?v=11",src2:"imagens/shakeira_sobretampa.webp?v=11",n:72,cols:9,w:575,h:425,x:33,y:41,img:null,img2:null,cache:new Map(),hex:null};
 const comTampa=()=>$("comTampa").checked;
 function carregarTampa(){
-  if(TAMPA.img)return Promise.resolve();
-  return new Promise((ok,erro)=>{const i=new Image();i.onload=()=>{TAMPA.img=i;ok();};i.onerror=()=>erro(new Error("não achei imagens/shakeira_tampa.webp no site"));i.src=TAMPA.src;});
+  if(TAMPA.img&&TAMPA.img2)return Promise.resolve();
+  const um=(src,nome)=>new Promise((ok,erro)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>erro(new Error("não achei imagens/"+nome+" no site"));i.src=src;});
+  return Promise.all([um(TAMPA.src,"shakeira_tampa.webp"),um(TAMPA.src2,"shakeira_sobretampa.webp")]).then(([a,b])=>{TAMPA.img=a;TAMPA.img2=b;});
 }
-function quadroTampa(graus){
-  const n=TAMPA.n,j=((Math.round(graus/360*n)%n)+n)%n;   // quadros ja renderizados no sentido do copo
-  if(TAMPA.hex!==state.lid){TAMPA.cache.clear();TAMPA.hex=state.lid;}
+function quadroTampa(graus){                          // tampa na cor da tampa + sobretampa na cor da sobretampa
+  const n=TAMPA.n,j=((Math.round(graus/360*n)%n)+n)%n,chave=state.lid+state.cap;
+  if(TAMPA.hex!==chave){TAMPA.cache.clear();TAMPA.hex=chave;}
   if(TAMPA.cache.has(j))return TAMPA.cache.get(j);
   const {w,h,cols}=TAMPA,c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");
-  g.drawImage(TAMPA.img,(j%cols)*w,Math.floor(j/cols)*h,w,h,0,0,w,h);
-  const im=g.getImageData(0,0,w,h),d=im.data,T=hex2(state.lid);
-  for(let k=0;k<d.length;k+=4){if(!d[k+3])continue;tone(T,d[k]/127.5,d,k);}
-  g.putImageData(im,0,0);TAMPA.cache.set(j,c);return c;
+  const camada=(img,hex)=>{const t=document.createElement("canvas");t.width=w;t.height=h;const x=t.getContext("2d");
+    x.drawImage(img,(j%cols)*w,Math.floor(j/cols)*h,w,h,0,0,w,h);
+    const im=x.getImageData(0,0,w,h),d=im.data,T=hex2(hex);
+    for(let k=0;k<d.length;k+=4){if(!d[k+3])continue;tone(T,d[k]/127.5,d,k);}
+    x.putImageData(im,0,0);return t;};
+  g.drawImage(camada(TAMPA.img,state.lid),0,0);
+  g.drawImage(camada(TAMPA.img2,state.cap),0,0);
+  TAMPA.cache.set(j,c);return c;
 }
 let caixaCopo=null,caixaTudo=null;
 function copoBox(){                                   // retangulo onde o copo (e a tampa, se marcada) aparece
@@ -412,6 +420,32 @@ async function gerarGif(){
   finally{btn.disabled=false;btn.textContent=txt;$("velGif").disabled=false;}
 }
 $("gif360").addEventListener("click",gerarGif);
+/* ---------- prévia 360° ao vivo (mesma montagem do GIF/MP4, em tamanho pequeno) ---------- */
+const PV_N=36,PV_S=420;let pvQ=[],pvChave="",pvI=0,pvT=0,pvTampaPedida=false;
+function pvSujo(){pvQ=[];}
+function pvQuadro(i){
+  const graus=i*360/PV_N,c=document.createElement("canvas");c.width=PV_S;c.height=PV_S;const g=c.getContext("2d");
+  g.fillStyle="#fff";g.fillRect(0,0,PV_S,PV_S);
+  for(const k of["cup","lid","cap"])if(!RC[k]||RC[k].hex!==state[k])RC[k]={hex:state[k],c:recolor(k,state[k])};
+  const [cx,cy,cw,ch]=copoBox(),k=Math.min(PV_S*0.9/ch,PV_S*0.9/cw);
+  g.save();g.translate((PV_S-cw*k)/2-cx*k,(PV_S-ch*k)/2-cy*k);g.scale(k,k);g.imageSmoothingQuality="high";
+  g.drawImage(RC.cup.c,0,0);
+  if(img){const v=graus*Math.PI/180,manter=artCache[v];g.drawImage(artLayer(v),0,0);if(!manter)delete artCache[v];}
+  if(comTampa()&&TAMPA.img)g.drawImage(quadroTampa(graus),TAMPA.x,TAMPA.y);
+  g.restore();return c;
+}
+function pvLoop(t){
+  requestAnimationFrame(pvLoop);
+  if(!(LAY.cup&&LAY.lid&&LAY.cap&&LAY.shadow))return;
+  if(comTampa()&&!TAMPA.img){if(!pvTampaPedida){pvTampaPedida=true;carregarTampa().then(pvSujo).catch(()=>{});}}
+  const chave=[state.cup,state.lid,state.cap,comTampa(),!!TAMPA.img].join("|");if(chave!==pvChave){pvChave=chave;pvSujo();}
+  const vel=VEL_GIF[$("velGif").value]||VEL_GIF.normal,passo=vel.n*vel.d*10/PV_N;     // ms por quadro, igual ao GIF escolhido
+  if($("pvPlay").checked&&t-pvT>=passo){pvT=t;pvI=(pvI+1)%PV_N;}
+  if(!pvQ[pvI]){try{pvQ[pvI]=pvQuadro(pvI);}catch(e){return;}}                // monta um quadro novo por vez, sem travar a página
+  $("pv360").getContext("2d").drawImage(pvQ[pvI],0,0);
+}
+$("comTampa").addEventListener("change",pvSujo);
+requestAnimationFrame(pvLoop);
 /* ---------- Vídeo MP4 360° (H.264) — o WhatsApp mostra GIF como foto parada, MP4 ele toca ---------- */
 const MP4_FPS=30, MP4_VOLTAS=3;
 function caixa(tipo,...partes){let n=8;for(const p of partes)n+=p.length;const o=new Uint8Array(n),dv=new DataView(o.buffer);dv.setUint32(0,n);for(let i=0;i<4;i++)o[4+i]=tipo.charCodeAt(i);let k=8;for(const p of partes){o.set(p,k);k+=p.length;}return o;}
