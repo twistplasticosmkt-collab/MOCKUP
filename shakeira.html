@@ -94,6 +94,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
       <option value="rapida">Rápida · 2,5 s por volta</option>
       <option value="turbo">Muito rápida · 1,5 s por volta</option>
     </select>
+    <label class="chk" style="margin:0 4px"><input type="checkbox" id="comTampa" checked> Com tampa</label>
     <button class="btn" id="gif360">Baixar GIF</button>
     <button class="btn pri" id="mp4360" title="Vídeo MP4 que gira sozinho no WhatsApp">Baixar MP4</button>
 </div>
@@ -293,8 +294,33 @@ const GIF_S=1080;
 const VEL_GIF={lenta:{n:60,d:10,s:"6 s",nome:"lenta"},normal:{n:40,d:10,s:"4 s",nome:"normal"},rapida:{n:36,d:7,s:"2,5 s",nome:"rapida"},turbo:{n:30,d:5,s:"1,5 s",nome:"muito rapida"}};
 let GIF_N=40, GIF_DELAY=10;
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v-7.5)*0.9);   // dithering 4×4 suave
-let caixaCopo=null;
-function copoBox(){                                   // retangulo onde o copo aparece na foto
+/* tampa girando: 72 quadros (a cada 5°) tirados do video da tampa real, em tons de cinza para pintar na cor da tampa */
+const TAMPA={src:"imagens/shakeira_tampa.webp?v=5",n:72,cols:9,w:579,h:439,x:32,y:20,img:null,cache:new Map(),hex:null};
+const comTampa=()=>$("comTampa").checked;
+function carregarTampa(){
+  if(TAMPA.img)return Promise.resolve();
+  return new Promise((ok,erro)=>{const i=new Image();i.onload=()=>{TAMPA.img=i;ok();};i.onerror=()=>erro(new Error("não achei imagens/shakeira_tampa.webp no site"));i.src=TAMPA.src;});
+}
+function quadroTampa(graus){
+  const n=TAMPA.n,j=((Math.round(-graus/360*n)%n)+n)%n;   // gira no mesmo sentido do copo
+  if(TAMPA.hex!==state.lid){TAMPA.cache.clear();TAMPA.hex=state.lid;}
+  if(TAMPA.cache.has(j))return TAMPA.cache.get(j);
+  const {w,h,cols}=TAMPA,c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");
+  g.drawImage(TAMPA.img,(j%cols)*w,Math.floor(j/cols)*h,w,h,0,0,w,h);
+  const im=g.getImageData(0,0,w,h),d=im.data,T=hex2(state.lid);
+  for(let k=0;k<d.length;k+=4){if(!d[k+3])continue;tone(T,d[k]/127.5,d,k);}
+  g.putImageData(im,0,0);TAMPA.cache.set(j,c);return c;
+}
+let caixaCopo=null,caixaTudo=null;
+function copoBox(){                                   // retangulo onde o copo (e a tampa, se marcada) aparece
+  if(comTampa()){
+    if(caixaTudo)return caixaTudo;
+    const [x0,y0,w,h]=copoBox0(),X0=Math.min(x0,TAMPA.x),Y0=Math.min(y0,TAMPA.y),X1=Math.max(x0+w,TAMPA.x+TAMPA.w),Y1=Math.max(y0+h,TAMPA.y+TAMPA.h);
+    return caixaTudo=[X0,Y0,X1-X0,Y1-Y0];
+  }
+  return copoBox0();
+}
+function copoBox0(){
   if(caixaCopo)return caixaCopo;
   const d=LAY.cup.data;let x0=PW,y0=PH,x1=0,y1=0;
   for(let y=0;y<PH;y++)for(let x=0;x<PW;x++)if(d[(y*PW+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
@@ -307,6 +333,7 @@ function quadro360(graus){                            // so o copo girando com a
   g.save();g.translate(ox,oy);g.scale(k,k);g.imageSmoothingQuality="high";
   g.drawImage(RC.cup.c,0,0);
   if(img){const v=graus*Math.PI/180,manter=artCache[v];g.drawImage(artLayer(v),0,0);if(!manter)delete artCache[v];}
+  if(comTampa()&&TAMPA.img)g.drawImage(quadroTampa(graus),TAMPA.x,TAMPA.y);
   g.restore();
   const x0=Math.max(0,Math.floor((GIF_S-cw*k)/2-6));
   return {c,box:[x0,0,Math.min(GIF_S-x0,Math.ceil(cw*k+12)),GIF_S]};
@@ -354,6 +381,7 @@ async function gerarGif(){
   const btn=$("gif360");btn.disabled=true;const txt=btn.textContent;
   const vel=VEL_GIF[$("velGif").value]||VEL_GIF.normal;GIF_N=vel.n;GIF_DELAY=vel.d;$("velGif").disabled=true;
   try{
+    if(comTampa()){btn.textContent="Carregando tampa…";await carregarTampa();}
     for(const k of["cup","lid","cap"])if(!RC[k]||RC[k].hex!==state[k])RC[k]={hex:state[k],c:recolor(k,state[k])};
     const quadros=[];
     for(let i=0;i<GIF_N;i++){btn.textContent=`Montando ${i+1}/${GIF_N}…`;await new Promise(r=>setTimeout(r,0));
@@ -428,6 +456,7 @@ async function gerarMp4(){
   const btn=$("mp4360");btn.disabled=true;$("gif360").disabled=true;$("velGif").disabled=true;const txt=btn.textContent;
   try{
     const vel=VEL_GIF[$("velGif").value]||VEL_GIF.normal,seg=vel.n*vel.d/100,nq=Math.round(seg*MP4_FPS);
+    if(comTampa()){btn.textContent="Carregando tampa…";await carregarTampa();}
     for(const k of["cup","lid","cap"])if(!RC[k]||RC[k].hex!==state[k])RC[k]={hex:state[k],c:recolor(k,state[k])};
     const cfg=await codecH264(GIF_S,GIF_S),pedacos=[];let avcC=null,erro=null;
     const enc=new VideoEncoder({output:(ch,meta)=>{if(meta&&meta.decoderConfig&&meta.decoderConfig.description&&!avcC)avcC=new Uint8Array(meta.decoderConfig.description.slice?meta.decoderConfig.description.slice(0):meta.decoderConfig.description);const d=new Uint8Array(ch.byteLength);ch.copyTo(d);pedacos.push({dados:d,chave:ch.type==="key"});},error:e=>{erro=e;}});
