@@ -41,6 +41,7 @@
   input[type=checkbox],input[type=radio]{accent-color:var(--vm)}
   .logos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .drop{border:1.5px dashed #c4c8d2;border-radius:12px;padding:12px 10px;text-align:center;cursor:pointer;background:#fafbfc;min-height:122px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative;transition:.15s}
+  .pg .pgerro{aspect-ratio:595/842;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;background:#fff5f5;color:#b3121f;font-size:12px;border:1px dashed #e9a3aa;border-radius:6px}
   .drop:hover,.drop.on{border-color:var(--vm);background:var(--rs)}
   .drop::before{content:"";width:30px;height:30px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1f27' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18a4.6 4.6 0 0 1-.6-9.2A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5'/%3E%3Cpath d='M12 12v8M9 15l3-3 3 3'/%3E%3C/svg%3E")}
   .drop.tem::before{display:none}
@@ -368,7 +369,9 @@ function img(url){
 /* as imagens de cada produto ficam num arquivo so (imagens/<produto>.json), carregado na primeira vez que o produto e usado */
 const pacotes = {}, cacheAsset = {};
 function pacote(chave){
-  if (!pacotes[chave]) pacotes[chave] = fetch(`imagens/${chave}.json`).then(r => { if (!r.ok) throw new Error("Não achei as imagens de " + chave); return r.json(); });
+  if (!pacotes[chave]) pacotes[chave] = fetch(`imagens/${chave}.json`, { cache: 'no-cache' })
+    .then(r => { if (!r.ok) throw new Error(`Não achei o arquivo imagens/${chave}.json no site`); return r.json(); })
+    .catch(e => { delete pacotes[chave]; for (const k of Object.keys(cacheAsset)) if (k.startsWith(chave + "/")) delete cacheAsset[k]; throw e; });   // tenta de novo na proxima vez
   return pacotes[chave];
 }
 function asset(prod, nome){
@@ -376,7 +379,7 @@ function asset(prod, nome){
   if (!cacheAsset[k]) cacheAsset[k] = pacote(prod.chave).then(p => {
     if (!p[nome]) throw new Error("Imagem não encontrada: " + k);
     return new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error("Falha ao abrir " + k)); i.src = p[nome]; });
-  });
+  }).catch(e => { delete cacheAsset[k]; throw e; });
   return cacheAsset[k];
 }
 function novoCanvas(w, h){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
@@ -836,15 +839,25 @@ async function previa(){
   const pl = plano();
   if (!pl.length) return fim("Escolha um produto (com pelo menos uma cor).");
   $('#vazio').style.display = "none"; $('#status').textContent = "Montando prévia…";
-  const prontas = [];
-  for (const p of pl){ const c = await p.fazer(0.75); if (minha !== geracao) return; prontas.push([p, c]); }
+  const prontas = [], erros = [];
+  for (const p of pl){
+    let c = null, erro = null;
+    try { c = await p.fazer(0.75); } catch(e){ erro = e.message || String(e); }   // uma pagina com problema nao trava as outras
+    if (minha !== geracao) return;
+    prontas.push([p, c, erro]); if (erro) erros.push(erro);
+  }
   box.innerHTML = "";
-  prontas.forEach(([p, c], i) => {
-    const d = document.createElement('div'); d.className = 'pg'; d.appendChild(c);
+  prontas.forEach(([p, c, erro], i) => {
+    const d = document.createElement('div'); d.className = 'pg';
+    if (c){ d.appendChild(c); d.onclick = async () => { const z = $('#zoom'); z.innerHTML = ""; z.style.display = "flex"; try { z.appendChild(await p.fazer(3.2)); } catch(e){ z.style.display = "none"; } }; }
+    else { const f = document.createElement('div'); f.className = 'pgerro'; f.textContent = erro; d.appendChild(f); }
     const t = document.createElement('div'); t.textContent = `${i+1}. ${p.titulo}`; d.appendChild(t);
-    d.onclick = async () => { const z = $('#zoom'); z.innerHTML = ""; z.style.display = "flex"; z.appendChild(await p.fazer(3.2)); };
     box.appendChild(d);
   });
+  if (erros.length){
+    $('#status').textContent = `Problema em ${erros.length} página(s): ${[...new Set(erros)].join(' · ')}`;
+    $('#gerar').disabled = true; avisoPdf = ''; return;
+  }
   $('#status').textContent = `${pl.length} página(s) no PDF.` + (avisoPdf ? ' ' + avisoPdf : ''); avisoPdf = ''; $('#gerar').disabled = false;
 }
 $('#zoom').onclick = () => { $('#zoom').style.display = "none"; };
