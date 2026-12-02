@@ -22,6 +22,10 @@ header p{margin:4px 0 0;color:var(--mute);font-size:14px}
 .board.tr{background:repeating-conic-gradient(#e6e8ec 0 25%,#fff 0 50%) 0 0/24px 24px}
 .board.gr{background:#eceef1}
 .board canvas{display:block;width:100%;height:auto}
+.gabEd{margin:8px max(4vw,16px)}
+.gabWrap{background:#eef0f3;border-radius:12px;padding:12px}
+#gabCv{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
+.gabEd .seg{gap:4px}.gabEd .seg .btn{min-height:36px}.gabEd .seg .btn.on{background:#c8102e;color:#fff;border-color:#c8102e}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:8px max(4vw,16px) 40px}
 .prev360 canvas{display:block;width:100%;max-width:420px;aspect-ratio:1;margin:4px auto 0;border-radius:10px;background:#fff;border:1px solid var(--line)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
@@ -102,6 +106,26 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 
 <div class="board" id="board"><canvas id="cv" aria-label="Prancha com as 4 vistas da shakeira"></canvas></div>
 
+<div class="card gabEd" id="gabBox" hidden>
+  <h2>Gabarito de impressão 270 × 150 mm <small>impressora digital 360°</small></h2>
+  <p class="note" style="margin-top:0">Arraste a arte para mover e use a rodinha do mouse (ou a barra Tamanho) para aumentar ou diminuir. As áreas tracejadas são o padrão: <b>FRENTE</b> e <b>VERSO</b> (8 × 12 cm cada).</p>
+  <div class="gabWrap"><canvas id="gabCv" aria-label="Gabarito 270 por 150 mm"></canvas></div>
+  <div class="row" style="margin-top:10px">
+    <label class="btn file">Arte da frente<input type="file" id="fFrente" accept="image/*"></label>
+    <label class="btn file">Arte do verso<input type="file" id="fVerso" accept="image/*"></label>
+    <label class="chk"><input type="checkbox" id="gabMesma" checked> Verso igual à frente</label>
+    <span class="seg row" role="group" aria-label="Arte selecionada"><button class="btn" id="selF" type="button">Frente</button><button class="btn" id="selV" type="button">Verso</button></span>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <div class="rng" style="flex:1;min-width:220px;margin:0"><label for="gabTam">Tamanho</label><input type="range" id="gabTam" min="10" max="270" step="1"><output id="oGabTam"></output></div>
+    <button class="btn" id="gabGirar" type="button">Girar 180°</button>
+    <button class="btn" id="gabPadrao" type="button">Voltar ao padrão</button>
+    <button class="btn" id="gabTirarV" type="button">Tirar verso</button>
+    <button class="btn pri" id="gabBaixar" type="button">Baixar arquivo de impressão</button>
+  </div>
+  <p class="note">O arquivo de impressão sai em PNG 270 × 150 mm a 300 dpi, com fundo transparente e girado 180° (de cabeça para baixo), como o gabarito da impressora. Arte de página inteira (270 × 150 mm) entra ocupando o gabarito todo.</p>
+</div>
+
 <div class="grid">
   <div class="card prev360"><h2>Prévia 360° <small>como sai no GIF/MP4</small></h2><canvas id="pv360" width="420" height="420" aria-label="Prévia da shakeira girando"></canvas>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="pvPlay" checked> Girando</label></div>
@@ -115,9 +139,9 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
       <option value="front">Frente (1 posição)</option>
       <option value="both">Frente e verso (arte com 2 lados: esquerda = frente, direita = verso)</option>
       <option value="wrap">Envolvente 360°</option>
-      <option value="gab">Gabarito 270 × 150 mm (frente e verso no tamanho real)</option>
+      <option value="gab">Gabarito 270 × 150 mm (impressora 360°)</option>
     </select></div>
-    <p class="note" id="gabNota" hidden style="margin-top:8px">Exporte a <b>página inteira</b> do gabarito (270 × 150 mm) em PNG com fundo transparente. A metade esquerda vai na frente e a direita nas costas, no tamanho real.</p>
+    <p class="note" id="gabNota" hidden style="margin-top:8px">Posicione a arte no <b>gabarito</b>, logo abaixo da prancha. Frente e verso já vêm no padrão.</p>
     <div id="fitBox" style="margin-top:8px"><select id="fit" aria-label="Ajuste da arte 360°">
       <option value="stretch">Cobrir o copo inteiro (esticar)</option>
       <option value="keep">Manter proporção da arte</option>
@@ -183,16 +207,51 @@ function recolor(name,hex){
 
 /* ---------- textura da arte ---------- */
 const T=document.createElement("canvas");T.width=TW;T.height=TH;
-let tdata=null,img=null,isSample=true,artVer=0;
+let tdata=null,img=null,img2=null,isSample=true,artVer=0;
+/* ---------- gabarito 270 x 150 mm (frente/verso) ---------- */
+const ZONA={w:80,h:120,fx:67.5,vx:202.5,cy:75};            // áreas padrão em mm
+const GAB={f:null,v:null,sel:"f",mesma:true};
+try{const g=JSON.parse(localStorage.getItem("shkGab")||"null");if(g){GAB.mesma=g.mesma!==false;}}catch(e){}
+const salvaGab=()=>{try{localStorage.setItem("shkGab",JSON.stringify({mesma:GAB.mesma}))}catch(e){}};
+const pagInteira=im=>im&&Math.abs(im.width/im.height-1.8)<0.09;
+function padrao(lado,im){
+  if(!im)return null;const a=im.width/im.height;
+  if(pagInteira(im))return{x:135,y:75,w:270,rot:0};
+  const w=Math.min(ZONA.w,ZONA.h*a);return{x:lado==="f"?ZONA.fx:ZONA.vx,y:ZONA.cy,w:Math.round(w*10)/10,rot:0};
+}
+function elems(){             // [lado, imagem, posição] de cada arte do gabarito
+  const o=[];if(img){GAB.f=GAB.f||padrao("f",img);o.push(["f",img,GAB.f]);}
+  if(GAB.mesma){if(img&&!pagInteira(img)&&GAB.f)o.push(["v",img,{...GAB.f,x:GAB.f.x+135}]);}
+  else if(img2){GAB.v=GAB.v||padrao("v",img2);o.push(["v",img2,GAB.v]);}
+  return o;
+}
+function desenhaGab(g,k,guias){   // k = pixels por mm
+  if(guias){
+    g.fillStyle="#fff";g.fillRect(0,0,270*k,150*k);
+    g.save();g.setLineDash([6,5]);g.lineWidth=1.5;g.strokeStyle="#c8102e";
+    for(const [x,t] of[[ZONA.fx,"FRENTE"],[ZONA.vx,"VERSO"]]){
+      g.strokeRect((x-ZONA.w/2)*k,(ZONA.cy-ZONA.h/2)*k,ZONA.w*k,ZONA.h*k);
+      g.fillStyle="#c8102e";g.font=`700 ${Math.round(4.5*k)}px Archivo, sans-serif`;g.textAlign="center";g.fillText(t,x*k,(ZONA.cy-ZONA.h/2-3)*k);}
+    g.strokeStyle="#9aa1ab";g.lineWidth=1;g.beginPath();g.moveTo(135*k,0);g.lineTo(135*k,150*k);g.stroke();
+    g.restore();
+  }
+  for(const [lado,im,p] of elems()){
+    const w=p.w*k,h=w*im.height/im.width;
+    g.save();g.translate(p.x*k,p.y*k);if(p.rot)g.rotate(Math.PI);g.drawImage(im,-w/2,-h/2,w,h);g.restore();
+    if(guias&&(lado===GAB.sel||(GAB.mesma&&lado==="v"))){g.save();g.setLineDash([4,4]);g.strokeStyle="#1e6fd9";g.lineWidth=1.5;g.strokeRect(p.x*k-w/2,p.y*k-h/2,w,h);g.restore();}
+  }
+  if(guias){g.save();g.strokeStyle="#7b8490";g.lineWidth=1.5;g.strokeRect(0.75,0.75,270*k-1.5,150*k-1.5);g.restore();}
+}
 function drawTex(){
   const g=T.getContext("2d");g.clearRect(0,0,TW,TH);
-  if(img){
+  if(img||(state.mode==="gab"&&img2)){
     const shift=state.rot/360*TW;
     const put=cx=>{const w=state.w*PXCM,h=w*img.height/img.width,cy=h>=TH?TH/2:h/2+(TH-h)*(1-state.y/100);for(const d of[-TW,0,TW])g.drawImage(img,cx+d-w/2,cy-h/2,w,h);};
-    if(state.mode==="gab"){   // página inteira do gabarito: 270 mm = volta toda; o meio da metade esquerda fica na frente
-      // tamanho real (270 mm = volta toda) e a base do gabarito no fundo da área de impressão; Altura sobe a arte
-      const h=TW*img.height/img.width,cy=h>=TH?TH/2:h/2+(TH-h)*(1-state.y/100),x0=TW/4+shift;
-      for(const d of[-TW,0,TW])g.drawImage(img,x0+d,cy-h/2,TW,h);
+    if(state.mode==="gab"){   // gabarito 270 x 150 mm: 270 mm = volta toda; o centro da área FRENTE fica na frente do copo
+      const k=TW/270,gc=document.createElement("canvas");gc.width=TW;gc.height=Math.round(150*k);
+      desenhaGab(gc.getContext("2d"),k,false);
+      const h=gc.height,cy=h>=TH?TH/2:h/2+(TH-h)*(1-state.y/100),x0=TW/4+shift;
+      for(const d of[-TW,0,TW])g.drawImage(gc,x0+d,cy-h/2,TW,h);
     }
     else if(state.mode==="wrap"){const x0=((shift%TW)+TW)%TW;let h=TH,cy=TH/2;if(state.fit==="keep"){h=TW*img.height/img.width;cy=h>=TH?TH/2:h/2+(TH-h)*(1-state.y/100);}g.drawImage(img,x0,cy-h/2,TW,h);g.drawImage(img,x0-TW,cy-h/2,TW,h);}
     else if(state.mode==="both"){
@@ -277,14 +336,14 @@ function render(){
   VIEWS.forEach(([n,a,mir],i)=>{
     g.save();g.translate(PAD+i*PW,PAD/2);
     g.drawImage(LAY.shadow,0,0);g.drawImage(RC.cup.c,0,0);
-    if(img)g.drawImage(artLayer(a*Math.PI/180),0,0);
+    if(img||img2)g.drawImage(artLayer(a*Math.PI/180),0,0);
     g.save();if(mir){g.translate(2*CX,0);g.scale(-1,1);}g.drawImage(RC.lid.c,0,0);g.drawImage(RC.cap.c,0,0);g.restore();
     if(state.lbl){g.fillStyle="#3d434c";g.font="600 34px Archivo, sans-serif";g.textAlign="center";g.fillText(n,CX,PH+40);}
     g.restore();
   });
   $("board").className="board"+(state.bg==="t"?" tr":state.bg==="g"?" gr":"");
 }
-let raf=0;const req=(tex)=>{if(tex)drawTex();cancelAnimationFrame(raf);raf=requestAnimationFrame(render);pvSujo();};
+let raf=0;const req=(tex)=>{if(tex)drawTex();if(typeof telaGab==="function")telaGab();cancelAnimationFrame(raf);raf=requestAnimationFrame(render);pvSujo();};
 
 /* ---------- UI ---------- */
 function syncColors(){
@@ -301,7 +360,7 @@ for(const k of["cup","lid","cap"]){
 const fmt={w:v=>v+" cm",y:v=>v+"%",rot:v=>v+"°"};
 for(const k of["w","y","rot"]){const el=$(k),o=$("o"+k[0].toUpperCase()+k.slice(1));el.value=state[k];o.textContent=fmt[k](state[k]);
   el.addEventListener("input",()=>{state[k]=+el.value;o.textContent=fmt[k](el.value);save();req(true);});}
-const ui=()=>{$("w").disabled=state.mode==="wrap"||state.mode==="gab";$("gabNota").hidden=state.mode!=="gab";$("fitBox").hidden=state.mode!=="wrap";$("y").disabled=(state.mode==="wrap"&&state.fit==="stretch");};
+const ui=()=>{$("gabBox").hidden=state.mode!=="gab";if(typeof telaGab==="function")setTimeout(telaGab,0);$("w").disabled=state.mode==="wrap"||state.mode==="gab";$("gabNota").hidden=state.mode!=="gab";$("fitBox").hidden=state.mode!=="wrap";$("y").disabled=(state.mode==="wrap"&&state.fit==="stretch");};
 $("mode").value=state.mode;$("fit").value=state.fit;ui();
 $("mode").addEventListener("change",e=>{state.mode=e.target.value;if(state.mode==="gab"){state.y=0;$("y").value=0;$("oY").textContent="0%";}ui();save();req(true);});
 $("fit").addEventListener("change",e=>{state.fit=e.target.value;ui();save();req(true);});
@@ -310,10 +369,10 @@ $("lbl").checked=state.lbl;$("lbl").addEventListener("change",e=>{state.lbl=e.ta
 
 function loadFile(f){
   if(!f||!f.type.startsWith("image/"))return toast("Envie uma imagem PNG ou JPG");
-  const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{img=i;isSample=false;$("artName").textContent="Arte: "+f.name+" ("+i.width+"×"+i.height+" px)";req(true);toast("Arte aplicada");};i.src=r.result;};r.readAsDataURL(f);
+  const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{img=i;isSample=false;GAB.f=padrao("f",i);GAB.sel="f";$("artName").textContent="Arte: "+f.name+" ("+i.width+"×"+i.height+" px)";req(true);toast("Arte aplicada");};i.src=r.result;};r.readAsDataURL(f);
 }
 $("file").addEventListener("change",e=>{loadFile(e.target.files[0]);e.target.value="";});
-$("clearArt").addEventListener("click",()=>{img=null;$("artName").textContent="Sem arte aplicada.";req(true);});
+$("clearArt").addEventListener("click",()=>{img=null;img2=null;GAB.f=GAB.v=null;$("artName").textContent="Sem arte aplicada.";req(true);});
 $("board").addEventListener("dragover",e=>e.preventDefault());
 $("board").addEventListener("drop",e=>{e.preventDefault();loadFile(e.dataTransfer.files[0]);});
 
@@ -382,7 +441,7 @@ function quadro360(graus){                            // so o copo girando com a
   const [cx,cy,cw,ch]=copoBox(),k=Math.min(GIF_S*0.9/ch,GIF_S*0.9/cw),ox=(GIF_S-cw*k)/2-cx*k,oy=(GIF_S-ch*k)/2-cy*k;
   g.save();g.translate(ox,oy);g.scale(k,k);g.imageSmoothingQuality="high";
   g.drawImage(RC.cup.c,0,0);
-  if(img){const v=graus*Math.PI/180,manter=artCache[v];g.drawImage(artLayer(v),0,0);if(!manter)delete artCache[v];}
+  if(img||img2){const v=graus*Math.PI/180,manter=artCache[v];g.drawImage(artLayer(v),0,0);if(!manter)delete artCache[v];}
   if(comTampa()&&TAMPA.img)g.drawImage(quadroTampa(graus),TAMPA.x,TAMPA.y);
   g.restore();
   const x0=Math.max(0,Math.floor((GIF_S-cw*k)/2-6));
@@ -462,6 +521,51 @@ async function gerarGif(){
   finally{btn.disabled=false;btn.textContent=txt;$("velGif").disabled=false;}
 }
 $("gif360").addEventListener("click",gerarGif);
+const gabCv=$("gabCv"),GK=4;gabCv.width=270*GK;gabCv.height=150*GK;   // 4 px por mm na tela
+function telaGab(){
+  if(state.mode!=="gab")return;
+  const g=gabCv.getContext("2d");g.clearRect(0,0,gabCv.width,gabCv.height);desenhaGab(g,GK,true);
+  $("selF").classList.toggle("on",GAB.sel==="f");$("selV").classList.toggle("on",GAB.sel==="v");
+  $("gabMesma").checked=GAB.mesma;$("selV").disabled=GAB.mesma;
+  const p=GAB.sel==="f"?GAB.f:GAB.v;$("gabTam").disabled=!p;if(p){$("gabTam").value=p.w;$("oGabTam").textContent=(p.w/10).toFixed(1).replace(".",",")+" cm";}else $("oGabTam").textContent="–";
+}
+const gabMudou=()=>{salvaGab();telaGab();req(true);};
+function posMM(e){const r=gabCv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*270,(e.clientY-r.top)/r.height*150];}
+let arrasto=null;
+gabCv.addEventListener("pointerdown",e=>{
+  const [x,y]=posMM(e);let alvo=null;
+  for(const [lado,im,p] of elems().reverse()){const h=p.w*im.height/im.width;if(Math.abs(x-p.x)<=p.w/2&&Math.abs(y-p.y)<=h/2){alvo=lado;break;}}
+  if(!alvo)return;
+  if(alvo==="v"&&GAB.mesma){alvo="f";arrasto={dx:x-(GAB.f.x+135),dy:y-GAB.f.y,off:135};}
+  else{const p=GAB[alvo];arrasto={dx:x-p.x,dy:y-p.y,off:0};}
+  GAB.sel=alvo;gabCv.setPointerCapture(e.pointerId);gabCv.style.cursor="grabbing";telaGab();
+});
+gabCv.addEventListener("pointermove",e=>{if(!arrasto)return;const p=GAB[GAB.sel];if(!p)return;const [x,y]=posMM(e);
+  let nx=x-arrasto.dx-arrasto.off,ny=y-arrasto.dy;
+  const z=GAB.sel==="f"?ZONA.fx:ZONA.vx;if(p.w<270){if(Math.abs(nx-z)<1.5)nx=z;if(Math.abs(ny-ZONA.cy)<1.5)ny=ZONA.cy;}   // gruda no centro da área padrão
+  p.x=Math.round(nx*10)/10;p.y=Math.round(ny*10)/10;telaGab();});
+const solta=()=>{if(arrasto){arrasto=null;gabCv.style.cursor="grab";gabMudou();}};
+gabCv.addEventListener("pointerup",solta);gabCv.addEventListener("pointercancel",solta);
+gabCv.addEventListener("wheel",e=>{const p=GAB[GAB.sel];if(!p)return;e.preventDefault();p.w=Math.max(10,Math.min(270,Math.round((p.w*(e.deltaY<0?1.04:1/1.04))*10)/10));gabMudou();},{passive:false});
+$("gabTam").addEventListener("input",e=>{const p=GAB[GAB.sel];if(!p)return;p.w=+e.target.value;telaGab();req(true);});
+$("gabTam").addEventListener("change",gabMudou);
+$("selF").addEventListener("click",()=>{GAB.sel="f";telaGab();});
+$("selV").addEventListener("click",()=>{if(!GAB.mesma){GAB.sel="v";telaGab();}});
+$("gabMesma").addEventListener("change",e=>{GAB.mesma=e.target.checked;if(GAB.mesma)GAB.sel="f";gabMudou();});
+$("gabGirar").addEventListener("click",()=>{const p=GAB[GAB.sel];if(p){p.rot=p.rot?0:1;gabMudou();}});
+$("gabPadrao").addEventListener("click",()=>{GAB.f=padrao("f",img);GAB.v=padrao("v",img2);gabMudou();});
+$("gabTirarV").addEventListener("click",()=>{img2=null;GAB.v=null;GAB.mesma=false;GAB.sel="f";gabMudou();});
+function lerImg(f,fn){if(!f||!f.type.startsWith("image/"))return toast("Envie uma imagem PNG ou JPG");const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>fn(i);i.src=r.result;};r.readAsDataURL(f);}
+$("fFrente").addEventListener("change",e=>{lerImg(e.target.files[0],i=>{img=i;isSample=false;$("artName").textContent="Arte da frente aplicada";GAB.f=padrao("f",i);GAB.sel="f";gabMudou();});e.target.value="";});
+$("fVerso").addEventListener("change",e=>{lerImg(e.target.files[0],i=>{img2=i;GAB.mesma=false;GAB.v=padrao("v",i);GAB.sel="v";gabMudou();});e.target.value="";});
+$("gabBaixar").addEventListener("click",()=>{
+  if(!elems().length)return toast("Suba a arte primeiro");
+  const D=300/25.4,c=document.createElement("canvas");c.width=Math.round(270*D);c.height=Math.round(150*D);const g=c.getContext("2d");
+  g.translate(c.width,c.height);g.rotate(Math.PI);                     // de cabeça para baixo, como o gabarito da impressora
+  g.imageSmoothingQuality="high";desenhaGab(g,D,false);
+  c.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="Gabarito shakeira 270x150 "+new Date().toLocaleDateString("pt-BR").replace(/\//g,"-")+".png";document.body.appendChild(a);a.click();a.remove();toast("Arquivo de impressão baixado (300 dpi)");},"image/png");
+});
+ui();
 /* ---------- prévia 360° ao vivo (mesma montagem do GIF/MP4, em tamanho pequeno) ---------- */
 const PV_N=36,PV_S=420;let pvQ=[],pvChave="",pvI=0,pvT=0,pvTampaPedida=false;
 function pvSujo(){pvQ=[];}
@@ -472,7 +576,7 @@ function pvQuadro(i){
   const [cx,cy,cw,ch]=copoBox(),k=Math.min(PV_S*0.9/ch,PV_S*0.9/cw);
   g.save();g.translate((PV_S-cw*k)/2-cx*k,(PV_S-ch*k)/2-cy*k);g.scale(k,k);g.imageSmoothingQuality="high";
   g.drawImage(RC.cup.c,0,0);
-  if(img){const v=graus*Math.PI/180,manter=artCache[v];g.drawImage(artLayer(v),0,0);if(!manter)delete artCache[v];}
+  if(img||img2){const v=graus*Math.PI/180,manter=artCache[v];g.drawImage(artLayer(v),0,0);if(!manter)delete artCache[v];}
   if(comTampa()&&TAMPA.img)g.drawImage(quadroTampa(graus),TAMPA.x,TAMPA.y);
   g.restore();return c;
 }
