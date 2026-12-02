@@ -88,6 +88,9 @@
   .tab select{font-size:12px;padding:4px}
   .rg{display:flex;flex-direction:column;align-items:stretch}.rg input{width:100%}.rg i{font-style:normal;font-size:11px;text-align:center}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip .maisc{border:0;background:#eef0f3;border-radius:50%;width:18px;height:18px;line-height:18px;padding:0;font:700 12px/18px Arial;cursor:pointer;color:#555}
+  .chip .maisc:hover{background:var(--vm);color:#fff}
+  .extras .grupo{margin-top:8px}
   .chip{display:flex;align-items:center;gap:6px;border:1px solid var(--ln);border-radius:20px;padding:4px 9px 4px 5px;font-size:12px;cursor:pointer;user-select:none;background:#fff}
   .chip:hover{border-color:#c4c8d2}
   .chip.off{opacity:.4;text-decoration:line-through}
@@ -301,6 +304,7 @@ function modoCor(prod){
 }
 function tintaDe(prod, item){
   const [modo, unica] = modoCor(prod);
+  if (item.inkFix) return item.inkFix;                    // copia da mesma garrafa com outra cor de logo
   if (modo === "original") return null;
   if (modo === "unica") return unica;
   return est.prods[prod.chave].ink[item.id] || tintaPadrao(item);
@@ -690,7 +694,7 @@ function logoNaArea(ctx, S, prod, item, lay, cm, area, k, off, curvo, artes, R){
   let [ax, ay, aw, ah] = area;
   ax = off[0] + ax*k; ay = off[1] + ay*k; aw *= k; ah *= k;
   const Q = artes ? R : S;
-  const base = tintaDe(prod, item), padrao = est.prods[prod.chave].ink[item.id] || tintaPadrao(item);
+  const base = tintaDe(prod, item), padrao = item.inkFix || est.prods[prod.chave].ink[item.id] || tintaPadrao(item);
   let arte = faceCanvas(lay, cm, n => tintaArte(n, base, padrao), aw*Q, ah*Q);
   if (curvo) arte = curvar(arte, (item.corpo_w ? item.corpo_w*k : aw*1.08) * Q);
   const x = (ax + aw/2) - arte.width/2/Q, y = (ay + ah/2) - arte.height/2/Q;
@@ -725,20 +729,20 @@ async function paginaCores(S, prod, pagina, ids, fc, info, R){
   const c = novoCanvas(A4W*S, A4H*S), ctx = ctx2d(c); ctx.imageSmoothingQuality = 'high';
   const itens = Object.fromEntries(prod.cores.map(x=>[x.id,x]));
   ctx.drawImage(await asset(prod, `p${pagina.n}_fundo.jpg`), 0, 0, c.width, c.height);
-  const pos = [];
-  if (ids.length === pagina.itens.length && !pagina.parcial){
-    for (const i of ids) pos.push([itens[i], itens[i].foto[0], itens[i].foto[1], 1]);
+  const pos = [], lst = ids.map(e => typeof e === 'object' ? { ...itens[e.id], inkFix: e.ink } : itens[e]);
+  if (ids.length === pagina.itens.length && ids.every(e => typeof e !== 'object') && !pagina.parcial){
+    for (const it of lst) pos.push([it, it.foto[0], it.foto[1], 1]);
   } else {
     // com menos cores, usa a area livre da pagina toda (do titulo ate o rodape), nao so a faixa original
     const topo = pagina.topo ?? Math.min(pagina.espaco[1], 165), ex = 28, ey = topo, ew = A4W - 56, eh = 772 - topo;
-    const fw = Math.max(...ids.map(i=>itens[i].foto[2])), fh = Math.max(...ids.map(i=>itens[i].foto[3]));
+    const fw = Math.max(...lst.map(it=>it.foto[2])), fh = Math.max(...lst.map(it=>it.foto[3]));
     const n = ids.length;
     let porLinha = Math.max(1, Math.min(n, Math.floor(ew/fw) || 1));
     if (n > porLinha) porLinha = Math.ceil(n / Math.ceil(n/porLinha));
     const linhas = Math.ceil(n/porLinha);
     const k = Math.min(2.4, ew/(porLinha*fw), eh/(linhas*fh)), kf = k*0.97;
-    ids.forEach((i, j) => {
-      const it = itens[i], lin = Math.floor(j/porLinha), col = j % porLinha, naLinha = Math.min(porLinha, n - lin*porLinha);
+    lst.forEach((it, j) => {
+      const lin = Math.floor(j/porLinha), col = j % porLinha, naLinha = Math.min(porLinha, n - lin*porLinha);
       const cx = ex + (ew - naLinha*fw*k)/2 + col*fw*k + fw*k/2, cy = ey + (eh - linhas*fh*k)/2 + lin*fh*k + fh*k/2;
       pos.push([it, cx - it.foto[2]*kf/2, cy - it.foto[3]*kf/2, kf]);
     });
@@ -819,7 +823,7 @@ function plano(){
   for (const chave of Object.keys(CAT)){
     const st = est.prods[chave]; if (!st.ativo) continue;
     const prod = CAT[chave];
-    if (!prod.paginas.some(p => p.itens.some(i => st.cores.has(i)))) continue;
+    if (!prod.paginas.some(p => p.itens.some(i => st.cores.has(i))) && !(st.extra || []).length) continue;
     const ambas = modoCor(prod)[0] === "ambas";
     const versoes = ambas ? [{ ...prod, modoForcado: "padrao" }, { ...prod, modoForcado: "original" }] : [prod];
     for (const fc of faces(prod)){
@@ -827,7 +831,8 @@ function plano(){
         const info = [tit, prod.nome, fc.desc, nomeModo(pv)].join(" · ");
         const extra = ambas ? (pv.modoForcado === "padrao" ? " · cor Twist" : " · colorida") : "";
         for (const pagina of prod.paginas){
-          const ids = pagina.itens.filter(i => st.cores.has(i)); if (!ids.length) continue;
+          const ids = []; for (const i of pagina.itens){ if (st.cores.has(i)) ids.push(i); for (const e of st.extra || []) if (e.id === i) ids.push({ id: i, ink: e.ink }); }
+          if (!ids.length) continue;
           out.push({ titulo: `${prod.nome} · ${pagina.titulo} · ${fc.desc}${extra}`, fazer: (S, R) => paginaCores(S, pv, pagina, ids, fc, info, R) });
         }
       }
@@ -1028,7 +1033,7 @@ function visibilidade(){
 }
 function stPadrao(prod){
   return { ativo:false, cores:new Set(prod.cores.map(c=>c.id)), ink:{}, aba:true, cor:"geral", corUnica:"#000000", logo2:"geral",
-    texto:"geral", aj:[0,1,2].map(n => ({ori:"geral", tam:PADRAO_TAM[n], pos:50})), marm:{tampa:0, aba:0} };
+    texto:"geral", aj:[0,1,2].map(n => ({ori:"geral", tam:PADRAO_TAM[n], pos:50})), marm:{tampa:0, aba:0}, extra:[] };
 }
 const rotulo = (k, v) => k === "tam" ? v + "%" : v === 50 ? "centro" : v < 50 ? "↑ " + v : "↓ " + v;
 /* poe na tela o estado de um produto (usado ao abrir um pedido salvo) */
@@ -1044,7 +1049,8 @@ function sincronizarProduto(chave){
     const a = st.aj[+el.dataset.n], k = el.dataset.k;
     if (k === "ori") el.value = a.ori; else { el.value = a[k]; el.nextElementSibling.textContent = rotulo(k, a[k]); }
   });
-  d.querySelectorAll('.chip').forEach(ch => { ch.classList.toggle('off', !st.cores.has(+ch.dataset.id)); ch._pintar && ch._pintar(); });
+  d.querySelectorAll('.lista .chip').forEach(ch => { ch.classList.toggle('off', !st.cores.has(+ch.dataset.id)); ch._pintar && ch._pintar(); });
+  if (!st.extra) st.extra = []; d._extras && d._extras();
 }
 function montarProdutos(){
   const box = $('#produtos');
@@ -1070,8 +1076,26 @@ function montarProdutos(){
         <div class="medidas" id="med_${chave}"></div>
         <div><button class="mini" data-a="todas">todas as cores</button><button class="mini" data-a="nenhuma">nenhuma</button></div>
         <div class="lista"></div>
+        <div class="extras"></div>
       </div>`;
-    const lista = d.querySelector('.lista');
+    const lista = d.querySelector('.lista'), boxEx = d.querySelector('.extras');
+    const desenharExtras = () => {
+      boxEx.innerHTML = st.extra.length ? '<div class="grupo">Mesma garrafa com outra cor de logo</div>' : '';
+      const ch = document.createElement('div'); ch.className = 'chips';
+      st.extra.forEach((e, j) => {
+        const it = prod.cores.find(c => c.id === e.id); if (!it) return;
+        const c = document.createElement('span'); c.className = 'chip';
+        const tp = document.createElement('span'); tp.className = 'tp'; tp.style.background = it.tipo === 'cristal' ? it.cap : it.corpo;
+        const ink = document.createElement('span'); ink.className = 'ink custom'; ink.style.background = e.ink; ink.title = "Cor da logo desta cópia";
+        const inp = document.createElement('input'); inp.type = 'color'; inp.value = e.ink; ink.appendChild(inp);
+        inp.addEventListener('input', () => { e.ink = inp.value; ink.style.background = e.ink; agendar(); });
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'maisc'; x.textContent = '✕'; x.title = "Tirar esta cópia";
+        x.addEventListener('click', ev => { ev.stopPropagation(); st.extra.splice(j, 1); desenharExtras(); agendar(); });
+        c.append(tp, document.createTextNode(it.n + " · logo"), ink, x); ch.appendChild(c);
+      });
+      boxEx.appendChild(ch);
+    };
+    d._extras = desenharExtras; desenharExtras();
     for (const pg of prod.paginas){
       if (prod.paginas.length > 1){ const g = document.createElement('div'); g.className='grupo'; g.textContent = pg.titulo; lista.appendChild(g); }
       const chips = document.createElement('div'); chips.className = 'chips'; lista.appendChild(chips);
@@ -1081,7 +1105,10 @@ function montarProdutos(){
         const tp = document.createElement('span'); tp.className = 'tp'; tp.style.background = it.tipo === 'cristal' ? it.cap : it.corpo;
         const ink = document.createElement('span'); ink.className = 'ink'; ink.title = "Cor da logo nesta peça (clique para trocar, duplo clique volta ao padrão)";
         const inp = document.createElement('input'); inp.type = 'color'; ink.appendChild(inp);
-        ch.append(tp, document.createTextNode(it.n), ink);
+        const mais = document.createElement('button'); mais.type = 'button'; mais.className = 'maisc'; mais.textContent = '+';
+        mais.title = "Mesma garrafa com outra cor de logo (ex.: preta com logo amarela e preta com logo branca)";
+        mais.addEventListener('click', e => { e.stopPropagation(); const base = st.ink[id] || tintaPadrao(it); st.extra.push({ id, ink: lum(base) < 128 ? "#ffffff" : "#141414" }); desenharExtras(); agendar(); });
+        ch.append(tp, document.createTextNode(it.n), ink, mais);
         const pintar = () => { const v = st.ink[id] || tintaPadrao(it); ink.style.background = v; inp.value = v; ink.classList.toggle('custom', !!st.ink[id]); };
         pintar(); ch._pintar = pintar;
         inp.addEventListener('click', e => e.stopPropagation());
@@ -1107,8 +1134,8 @@ function montarProdutos(){
       agendar();
     }));
     d.querySelectorAll('.mini').forEach(b => b.addEventListener('click', () => {
-      st.cores.clear(); if (b.dataset.a === "todas") prod.cores.forEach(c => st.cores.add(c.id));
-      d.querySelectorAll('.chip').forEach(ch => ch.classList.toggle('off', !st.cores.has(+ch.dataset.id))); agendar();
+      st.cores.clear(); if (b.dataset.a === "todas") prod.cores.forEach(c => st.cores.add(c.id)); else { st.extra.length = 0; desenharExtras(); }
+      d.querySelectorAll('.lista .chip').forEach(ch => ch.classList.toggle('off', !st.cores.has(+ch.dataset.id))); agendar();
     }));
     box.appendChild(d);
   }
@@ -1283,7 +1310,7 @@ async function montarRegistro(){
   }
   const prods = {}, nomes = [];
   for (const [chave, st] of Object.entries(est.prods)){
-    prods[chave] = { ...st, cores: [...st.cores], ink: { ...st.ink }, aj: st.aj.map(a => ({ ...a })), marm: { ...st.marm } };
+    prods[chave] = { ...st, cores: [...st.cores], ink: { ...st.ink }, aj: st.aj.map(a => ({ ...a })), marm: { ...st.marm }, extra: (st.extra || []).map(e => ({ ...e })) };
     if (st.ativo) nomes.push(CAT[chave].nome);
   }
   const campos = {}; CAMPOS.forEach(id => campos[id] = $('#'+id).value);
@@ -1345,7 +1372,7 @@ async function aplicarPedido(p){
   if (tituloManual) $('#titulo').value = p.titulo; else autoTitulo();       // sem titulo manual: sai com a data de hoje
   for (const [chave, prod] of Object.entries(CAT)){
     const sv = p.prods[chave] || (chave === 'shakeira600n' ? p.prods.shakeira600 : null), novo = stPadrao(prod);   // pedidos antigos da shakeira 600 abrem na nova
-    if (sv) Object.assign(novo, sv, { cores: new Set(sv.cores), ink: { ...sv.ink }, aj: sv.aj.map(a => ({ ...a })), marm: { ...sv.marm } });
+    if (sv) Object.assign(novo, sv, { cores: new Set(sv.cores), ink: { ...sv.ink }, aj: sv.aj.map(a => ({ ...a })), marm: { ...sv.marm }, extra: (sv.extra || []).map(e => ({ ...e })) });
     Object.assign(est.prods[chave], novo);            // mesmo objeto: os controles do card continuam ligados a ele
     sincronizarProduto(chave);
   }
