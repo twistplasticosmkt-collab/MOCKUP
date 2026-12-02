@@ -19,6 +19,21 @@
       { s: "#bNovo", t: "Novo pedido", x: "Limpa tudo para começar outro cliente." },
       { s: "#bTutorial", t: "Pronto!", x: "Sempre que precisar, clique em \"Como usar\" para ver este tutorial de novo." }
     ],
+    melhorar: [
+      { t: "Twist Logo AI", x: "Prepara a logo que o cliente manda (foto, print, JPG ruim, PDF) para serigrafia e impressão UV: tira fundo, sombra e degradê, deixa chapada e lisa." },
+      { s: "#vazio", t: "1. Arraste a logo", x: "Ou clique, ou cole com Ctrl+V. Aceita JPG, PNG, SVG e PDF." },
+      { s: "#bAuto", t: "2. Preparar automaticamente", x: "O sistema analisa a logo, tira o fundo, apaga sombra e mostra as versões prontas para escolher." },
+      { s: "#modos", t: "3. Escolha o modo", x: "PRETA 2D (padrão), COLORIDA 2D, REMOVER FUNDO, SERIGRAFIA (traço mínimo em mm), EXTRAIR ELEMENTO (recortar, apagar, endireitar) e VETORIZAR (SVG de verdade)." },
+      { s: "#bDesfazer", t: "Desfazer e restaurar", x: "Desfaz o último ajuste (Ctrl+Z) ou volta tudo para a logo original. O original nunca é perdido." },
+      { s: "#bLote", t: "Lote", x: "Várias logos de uma vez: processa todas, mostra o que precisa conferir e baixa tudo num ZIP com os nomes originais." }
+    ],
+    clean: [
+      { t: "Linha Clean", x: "Aqui é só subir a logo: ela entra sozinha, sempre preta, em todas as marcações (rodos e telas de mictório, 45 × 12 mm) e o PDF sai com as 2 páginas do espelho." },
+      { s: "#cliente", t: "Cliente", x: "O nome sai na página e no nome do PDF." },
+      { s: "#drop", t: "Logo", x: "Arraste, clique para escolher ou cole com Ctrl+V. Fundo branco sai sozinho." },
+      { s: "#tam", t: "Tamanho", x: "100% ocupa o máximo da marcação. A medida real em mm aparece logo abaixo." },
+      { s: "#gerar", t: "Baixar PDF", x: "Gera o espelho \"Espelho layout clean cliente data\"." }
+    ],
     portawhey: [
       { t: "Porta Whey em 3D", x: "Aqui você monta a prancha com as 4 vistas do porta whey e o vídeo dele girando, com a arte do cliente na faixa de impressão." },
       { s: "label.file", t: "Subir arte", x: "Envie a logo do cliente (PNG com fundo transparente) ou cole com Ctrl+V. Ela entra na área FRENTE e, por padrão, se repete no VERSO." },
@@ -44,7 +59,7 @@
       { s: "#bTutorial", t: "Pronto!", x: "Para ver este tutorial de novo, clique em \"Como usar\" no menu." }
     ]
   };
-  const pagina = /shakeira/i.test(location.pathname) ? "shakeira" : /portawhey/i.test(location.pathname) ? "portawhey" : "gerador";
+  const pagina = /shakeira/i.test(location.pathname) ? "shakeira" : /portawhey/i.test(location.pathname) ? "portawhey" : /clean/i.test(location.pathname) ? "clean" : /melhorar/i.test(location.pathname) ? "melhorar" : "gerador";
   const CHAVE = "twistTutorial_" + pagina;
 
   const css = `
