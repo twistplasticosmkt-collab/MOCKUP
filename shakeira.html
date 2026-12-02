@@ -145,7 +145,12 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     <button class="btn" id="gabTirarV" type="button">Tirar verso</button>
     <button class="btn pri" id="gabBaixar" type="button">Baixar arquivo de impressão</button>
   </div>
-  <p class="note">O arquivo de impressão sai em PNG 270 × 150 mm a 300 dpi, com fundo transparente e girado 180° (de cabeça para baixo), como o gabarito da impressora. Arte de página inteira (270 × 150 mm) entra ocupando o gabarito todo.</p>
+  <div class="row" style="margin-top:8px">
+    <span class="mut" style="font-size:13px">Label (copo cônico):</span>
+    <button class="btn pri" id="labelB" type="button">Baixar no padrão label</button>
+    <button class="btn" id="labelG" type="button">Label com guias (conferir)</button>
+  </div>
+  <p class="note">O arquivo de impressão sai em PNG 270 × 150 mm a 300 dpi (impressora 360°). O padrão label sai no formato do copo cônico (266,6 × 168,9 mm, curvo), com a logo na medida real, sem deformar., com fundo transparente e girado 180° (de cabeça para baixo), como o gabarito da impressora. Arte de página inteira (270 × 150 mm) entra ocupando o gabarito todo.</p>
 </div>
 
 <div class="grid">
@@ -600,6 +605,64 @@ $("gabTirarV").addEventListener("click",()=>{img2=null;GAB.v=null;GAB.mesma=fals
 function lerImg(f,fn){if(!f||!f.type.startsWith("image/"))return toast("Envie uma imagem PNG ou JPG");const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>fn(i);i.src=r.result;};r.readAsDataURL(f);}
 $("fFrente").addEventListener("change",e=>{lerImg(e.target.files[0],i=>{img=i;isSample=false;$("artName").textContent="Arte da frente aplicada";GAB.f=padrao("f",i);GAB.sel="f";gabMudou();});e.target.value="";});
 $("fVerso").addEventListener("change",e=>{lerImg(e.target.files[0],i=>{img2=i;GAB.mesma=false;GAB.v=padrao("v",i);GAB.sel="v";gabMudou();});e.target.value="";});
+/* ---------- label do copo cônico (gabarito Synthe Size: setor de anel 266,6 × 168,9 mm) ---------- */
+const LABEL={W:266.645,H:168.9,cx:133.27,cy:1042.21,rOut:1041.4,rIn:880.66,r0:884.1,r150:1034.1,meia:7.38*Math.PI/180};
+function labelCanvas(D,guias){
+  const c=document.createElement("canvas");c.width=Math.round(LABEL.W*D);c.height=Math.round(LABEL.H*D);const g=c.getContext("2d");
+  const out=g.createImageData(c.width,c.height),od=out.data,W=c.width,H=c.height,span=2*LABEL.meia;
+  const pinta=(src,mapa,x0,x1,y0,y1)=>{                 // mapa(r,θ) -> [u,v] em 0..1 dentro da arte, ou null
+    const sw=src.width,sh=src.height,sd=src.getContext("2d").getImageData(0,0,sw,sh).data;
+    x0=Math.max(0,Math.floor(x0));x1=Math.min(W-1,Math.ceil(x1));y0=Math.max(0,Math.floor(y0));y1=Math.min(H-1,Math.ceil(y1));
+    for(let y=y0;y<=y1;y++){const Y=LABEL.cy-(y+0.5)/D;
+      for(let x=x0;x<=x1;x++){const X=(x+0.5)/D-LABEL.cx,r=Math.hypot(X,Y);if(r<LABEL.rIn||r>LABEL.rOut)continue;const t=Math.atan2(X,Y);if(Math.abs(t)>LABEL.meia)continue;
+        const uv=mapa(r,t);if(!uv)continue;const u=uv[0],v=uv[1];if(u<0||u>=1||v<0||v>=1)continue;
+        const s=((v*sh|0)*sw+(u*sw|0))*4,a=sd[s+3];if(!a)continue;const k=(y*W+x)*4,af=a/255,bf=od[k+3]/255*(1-af),oa=af+bf;
+        od[k]=(sd[s]*af+od[k]*bf)/oa;od[k+1]=(sd[s+1]*af+od[k+1]*bf)/oa;od[k+2]=(sd[s+2]*af+od[k+2]*bf)/oa;od[k+3]=oa*255;}}
+  };
+  const px=(r,t)=>[(LABEL.cx+r*Math.sin(t))*D,(LABEL.cy-r*Math.cos(t))*D];
+  for(const [lado,im,p] of elems()){
+    const cheia=p.w>=269.5,h=p.w*im.height/im.width;
+    if(cheia){                                         // arte da volta inteira: acompanha o label de ponta a ponta
+      const src=document.createElement("canvas");src.width=Math.min(4000,im.width);src.height=Math.round(src.width*im.height/im.width);src.getContext("2d").drawImage(im,0,0,src.width,src.height);
+      const top=p.y-h/2;
+      pinta(src,(r,t)=>{let u=t/span+0.5,v=((LABEL.r150-r)-top)/h;if(p.rot){u=1-u;v=1-v;}return[u,v];},0,W,0,H);continue;}
+    // logo: o centro vai na posição do gabarito e o desenho mantém a medida real (não deforma no cone)
+    const src=document.createElement("canvas");src.width=Math.max(2,Math.round(p.w*D));src.height=Math.max(2,Math.round(h*D));
+    const sg=src.getContext("2d");sg.imageSmoothingQuality="high";if(p.rot){sg.translate(src.width,src.height);sg.rotate(Math.PI);}sg.drawImage(im,0,0,src.width,src.height);
+    const rc=LABEL.r150-p.y;
+    for(const d of[-270,0,270]){const tc=((p.x+d)/270-0.5)*span;
+      if(Math.abs(tc)>LABEL.meia+p.w/(rc-h/2)) continue;
+      const pts=[];for(const rr of[rc-h/2,rc,rc+h/2])for(const s of[-1,0,1])pts.push(px(rr,tc+s*(p.w/2)/rr));
+      const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
+      pinta(src,(r,t)=>[((t-tc)*r)/p.w+0.5,(rc-r)/h+0.5],Math.min(...xs)-2,Math.max(...xs)+2,Math.min(...ys)-2,Math.max(...ys)+2);}
+  }
+  g.putImageData(out,0,0);
+  if(guias){                                           // contorno, grade de 5 mm e linha do meio (igual ao PDF com guias)
+    const ctr=[LABEL.cx*D,LABEL.cy*D],a0=-Math.PI/2-LABEL.meia,a1=-Math.PI/2+LABEL.meia;
+    g.save();g.lineWidth=Math.max(1,0.15*D);
+    for(let mm=0;mm<=150;mm+=5){g.strokeStyle=mm%25?"rgba(40,110,200,.45)":"rgba(20,80,180,.9)";g.beginPath();g.arc(ctr[0],ctr[1],(LABEL.r0+mm)*D,a0,a1);g.stroke();
+      if(mm%25===0){g.fillStyle="#1450b4";g.font=`${2.2*D}px Arial`;const q=px(LABEL.r0+mm+0.6,-LABEL.meia+0.012);g.fillText(mm+" mm",q[0],q[1]);}}
+    for(let s=-130;s<=130;s+=5){const t=s/LABEL.r150;if(Math.abs(t)>LABEL.meia)continue;g.strokeStyle=s%25?"rgba(40,110,200,.45)":"rgba(20,80,180,.9)";
+      if(s===0){g.strokeStyle="#b0186a";g.setLineDash([2*D,1.2*D]);}
+      const p1=px(LABEL.rIn,t),p2=px(LABEL.rOut,t);g.beginPath();g.moveTo(...p1);g.lineTo(...p2);g.stroke();g.setLineDash([]);
+      if(s%25===0){g.fillStyle="#1450b4";g.font=`${2.2*D}px Arial`;g.textAlign="center";const q=px(LABEL.r150+4,t);g.fillText((s>0?"+":"")+s,q[0],q[1]);g.textAlign="left";}}
+    g.strokeStyle="#222";g.lineWidth=Math.max(1,0.25*D);g.beginPath();g.arc(ctr[0],ctr[1],LABEL.rOut*D,a0,a1);g.arc(ctr[0],ctr[1],LABEL.rIn*D,a1,a0,true);g.closePath();g.stroke();
+    g.restore();
+  }
+  return c;
+}
+async function baixarLabel(guias){
+  if(!elems().length)return toast("Suba a arte primeiro");
+  const b=$(guias?"labelG":"labelB"),t=b.textContent;b.disabled=true;b.textContent="Montando o label…";await new Promise(r=>setTimeout(r,30));
+  try{const c=labelCanvas(300/25.4,guias);
+    c.toBlob(bl=>{const url=URL.createObjectURL(bl),dt=new Date().toLocaleDateString("pt-BR").replace(/\//g,"-");
+      mostrarModal(url,`Label shakeira ${guias?"com guias ":""}${dt}.png`,`Label do copo cônico · 266,6 × 168,9 mm · 300 dpi${guias?" · com guias para conferir":""}`,"Baixar label");},"image/png");}
+  catch(e){toast("Não consegui montar o label: "+e.message);}
+  finally{b.disabled=false;b.textContent=t;}
+}
+$("labelB").addEventListener("click",()=>baixarLabel(false));
+$("labelG").addEventListener("click",()=>baixarLabel(true));
+
 $("gabBaixar").addEventListener("click",()=>{
   if(!elems().length)return toast("Suba a arte primeiro");
   const D=300/25.4,c=document.createElement("canvas");c.width=Math.round(270*D);c.height=Math.round(150*D);const g=c.getContext("2d");
