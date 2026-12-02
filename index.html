@@ -724,27 +724,32 @@ function etiqueta(ctx, c, S, txt){
   ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillText(txt, (px+wPt/2)*S, (py+hPt/2+0.5)*S); ctx.textAlign = 'left';
 }
 
-async function paginaCores(S, prod, pagina, ids, fc, info, R){
+async function paginaCores(S, prod, pagina, ids, fc, info, R, fcV){
   const artes = R ? [] : null;
   const c = novoCanvas(A4W*S, A4H*S), ctx = ctx2d(c); ctx.imageSmoothingQuality = 'high';
   const itens = Object.fromEntries(prod.cores.map(x=>[x.id,x]));
   ctx.drawImage(await asset(prod, `p${pagina.n}_fundo.jpg`), 0, 0, c.width, c.height);
-  const pos = [], lst = ids.map(e => typeof e === 'object' ? { ...itens[e.id], inkFix: e.ink } : itens[e]);
-  if (ids.length === pagina.itens.length && ids.every(e => typeof e !== 'object') && !pagina.parcial){
+  const pos = [], lst0 = ids.map(e => typeof e === 'object' ? { ...itens[e.id], inkFix: e.ink } : itens[e]);
+  // frente e verso na mesma página: uma fileira com a frente e outra com o verso
+  const lst = fcV ? [...lst0.map(it => ({ ...it, _f: 0 })), ...lst0.map(it => ({ ...it, _f: 1 }))] : lst0;
+  const TAG = fcV ? 16 : 0, faixas = [];
+  if (!fcV && ids.length === pagina.itens.length && ids.every(e => typeof e !== 'object') && !pagina.parcial){
     for (const it of lst) pos.push([it, it.foto[0], it.foto[1], 1]);
   } else {
     // com menos cores, usa a area livre da pagina toda (do titulo ate o rodape), nao so a faixa original
     const topo = pagina.topo ?? Math.min(pagina.espaco[1], 165), ex = 28, ey = topo, ew = A4W - 56, eh = 772 - topo;
     const fw = Math.max(...lst.map(it=>it.foto[2])), fh = Math.max(...lst.map(it=>it.foto[3]));
-    const n = ids.length;
-    let porLinha = Math.max(1, Math.min(n, Math.floor(ew/fw) || 1));
-    if (n > porLinha) porLinha = Math.ceil(n / Math.ceil(n/porLinha));
+    const n = lst.length;
+    let porLinha = fcV ? lst0.length : Math.max(1, Math.min(n, Math.floor(ew/fw) || 1));
+    if (!fcV && n > porLinha) porLinha = Math.ceil(n / Math.ceil(n/porLinha));
     const linhas = Math.ceil(n/porLinha);
-    const k = Math.min(2.4, ew/(porLinha*fw), eh/(linhas*fh)), kf = k*0.97;
+    const k = Math.min(2.4, ew/(porLinha*fw), (eh - linhas*TAG)/(linhas*fh)), kf = k*0.97;
+    const alt = linhas*(fh*k + TAG), y0 = ey + (eh - alt)/2;
     lst.forEach((it, j) => {
       const lin = Math.floor(j/porLinha), col = j % porLinha, naLinha = Math.min(porLinha, n - lin*porLinha);
-      const cx = ex + (ew - naLinha*fw*k)/2 + col*fw*k + fw*k/2, cy = ey + (eh - linhas*fh*k)/2 + lin*fh*k + fh*k/2;
+      const cx = ex + (ew - naLinha*fw*k)/2 + col*fw*k + fw*k/2, cy = y0 + lin*(fh*k + TAG) + TAG + fh*k/2;
       pos.push([it, cx - it.foto[2]*kf/2, cy - it.foto[3]*kf/2, kf]);
+      if (fcV && col === 0) faixas.push([lin ? "VERSO" : "FRENTE", ex + (ew - naLinha*fw*k)/2, y0 + lin*(fh*k + TAG), naLinha*fw*k]);
     });
   }
   ctx.globalCompositeOperation = 'multiply';
@@ -753,7 +758,7 @@ async function paginaCores(S, prod, pagina, ids, fc, info, R){
     ctx.drawImage(f, Math.round(x0*S), Math.round(y0*S), Math.round(it.foto[2]*k*S), Math.round(it.foto[3]*k*S));
   }
   ctx.globalCompositeOperation = 'source-over';
-  const lay = layoutCm(prod, fc.slots, prod.area_cm);
+  const lays = [fc, fcV].map(f => f && layoutCm(prod, f.slots, prod.area_cm));
   const layAba = fc.aba && prod.area2_cm ? layoutCm(prod, [fc.aba], prod.area2_cm, ABA) : null;
   // garrafas da mesma fileira: area de impressao com o mesmo topo e a mesma altura na pagina (logos e textos alinhados)
   const pa = pos.map(([it, x0, y0, k]) => ({ t: y0 + (it.area[1]-it.foto[1])*k, h: it.area[3]*k }));
@@ -768,10 +773,16 @@ async function paginaCores(S, prod, pagina, ids, fc, info, R){
   for (let i = 0; i < pos.length; i++){
     const [it, x0, y0, k] = pos[i], [fx, fy] = it.foto, rel = a => [a[0]-fx, a[1]-fy, a[2], a[3]];
     const ar = [it.area[0]-fx, (pa[i].T - y0)/k, it.area[2], pa[i].H/k];
-    logoNaArea(ctx, S, prod, it, lay, prod.area_cm, ar, k, [x0, y0], false, artes, R);   // logo plana, sem curvar
+    logoNaArea(ctx, S, prod, it, lays[it._f || 0], prod.area_cm, ar, k, [x0, y0], false, artes, R);   // logo plana, sem curvar
     if (layAba && it.area2) logoNaArea(ctx, S, prod, it, layAba, prod.area2_cm, rel(it.area2), k, [x0, y0], false, artes, R);
   }
-  if (fc.tag) etiqueta(ctx, c, S, fc.tag);
+  if (fcV){                                             // etiqueta FRENTE / VERSO em cima de cada fileira
+    for (const [t, x, y, w] of faixas){
+      ctx.font = `bold ${10*S}px Arial, Helvetica, sans-serif`; const tw = ctx.measureText(t).width/S + 14;
+      ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect((x + w/2 - tw/2)*S, (y+1)*S, tw*S, 13*S, 6.5*S) : ctx.rect((x + w/2 - tw/2)*S, (y+1)*S, tw*S, 13*S); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, (x + w/2)*S, (y + 7.8)*S); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    }
+  } else if (fc.tag) etiqueta(ctx, c, S, fc.tag);
   const [ix, iy] = pagina.info || [26, 786];
   texto(ctx, S, info, ix, iy, 7.9, 'rgb(90,96,108)');
   return R ? { bg: c, artes } : c;
@@ -818,6 +829,7 @@ async function paginaMedidas(S, prod, fc, linhas, R){
 
 /* ---------- plano do PDF ---------- */
 function titulo(){ return $('#titulo').value.trim() || "Espelho layout"; }
+const JUNTAR_ATE = 4;       // até 4 garrafas: frente e verso saem na mesma página
 function plano(){
   const out = [], tit = titulo();
   for (const chave of Object.keys(CAT)){
@@ -826,7 +838,24 @@ function plano(){
     if (!prod.paginas.some(p => p.itens.some(i => st.cores.has(i))) && !(st.extra || []).length) continue;
     const ambas = modoCor(prod)[0] === "ambas";
     const versoes = ambas ? [{ ...prod, modoForcado: "padrao" }, { ...prod, modoForcado: "original" }] : [prod];
-    for (const fc of faces(prod)){
+    const fs = faces(prod), fFr = fs.filter(f => f.tag === "FRENTE"), fVs = fs.filter(f => f.tag === "VERSO");
+    const ids0 = []; for (const pagina of prod.paginas) for (const i of pagina.itens){ if (st.cores.has(i)) ids0.push(i); for (const e of st.extra || []) if (e.id === i) ids0.push(1); }
+    if (fFr.length && fVs.length && ids0.length <= JUNTAR_ATE){            // pouca garrafa: frente e verso na mesma página
+      fFr.forEach((fF, j) => {
+        const fV = fVs[Math.min(j, fVs.length - 1)];
+        for (const pv of versoes){
+          const info = [tit, prod.nome, fF.desc, fV.desc, nomeModo(pv)].join(" · ");
+          const extra = ambas ? (pv.modoForcado === "padrao" ? " · cor Twist" : " · colorida") : "";
+          const ids = []; let pg = null;
+          for (const pagina of prod.paginas) for (const i of pagina.itens){ if (st.cores.has(i)){ ids.push(i); pg = pg || pagina; } for (const e of st.extra || []) if (e.id === i){ ids.push({ id: i, ink: e.ink }); pg = pg || pagina; } }
+          const pgx = { ...pg, parcial: true };
+          out.push({ titulo: `${prod.nome} · frente e verso · ${fF.desc.replace("frente · ", "")}${extra}`, fazer: (S, R) => paginaCores(S, pv, pgx, ids, fF, info, R, fV) });
+        }
+      });
+      for (const fc of fs) out.push({ titulo: `${prod.nome} · Medidas · ${fc.desc}`, fazer: (S, R) => paginaMedidas(S, prod, fc, [tit, prod.nome, fc.desc], R) });
+      continue;
+    }
+    for (const fc of fs){
       for (const pv of versoes){
         const info = [tit, prod.nome, fc.desc, nomeModo(pv)].join(" · ");
         const extra = ambas ? (pv.modoForcado === "padrao" ? " · cor Twist" : " · colorida") : "";
