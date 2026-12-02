@@ -23,6 +23,17 @@ header p{margin:4px 0 0;color:var(--mute);font-size:14px}
 .board.gr{background:#eceef1}
 .board canvas{display:block;width:100%;height:auto}
 .gabEd{margin:8px max(4vw,16px)}
+.cores{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px max(4vw,16px) 0}
+.cores .mut{color:var(--mute);font-size:13px}
+.corChip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px 6px 6px;font:600 13px Archivo,sans-serif;cursor:pointer;color:var(--ink)}
+.corChip.on{border-color:#c8102e;box-shadow:0 0 0 2px #c8102e33}
+.corChip i{width:22px;height:22px;border-radius:50%;border:1px solid #0002;display:inline-block}
+.corChip small{color:var(--mute);font-weight:500}
+.popCor{position:fixed;z-index:50;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 10px 30px #0003;width:min(330px,calc(100vw - 24px))}
+.popCor .sw{display:none}.popCor .sw.on{display:flex}
+.popTit{display:flex;align-items:center;margin-bottom:8px}.popTit b{flex:1}
+.popX{border:0;background:none;font-size:16px;cursor:pointer;color:var(--mute)}
+#cv{cursor:pointer}
 .gabWrap{background:#eef0f3;border-radius:12px;padding:12px}
 #gabCv{display:block;width:100%;height:auto;cursor:grab;touch-action:none}
 .gabEd .seg{gap:4px}.gabEd .seg .btn{min-height:36px}.gabEd .seg .btn.on{background:#c8102e;color:#fff;border-color:#c8102e}
@@ -104,6 +115,16 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     <button class="btn pri" id="mp4360" title="Vídeo MP4 que gira sozinho no WhatsApp">Baixar MP4</button>
 </div>
 
+<div class="cores" id="coresTop">
+  <span class="mut">Cores <small>(ou clique na peça na prancha)</small>:</span>
+  <button type="button" class="corChip" data-k="cup"><i id="dCup"></i>Copo <small id="nCup"></small></button>
+  <button type="button" class="corChip" data-k="lid"><i id="dLid"></i>Tampa <small id="nLid"></small></button>
+  <button type="button" class="corChip" data-k="cap"><i id="dCap"></i>Sobretampa <small id="nCap"></small></button>
+</div>
+<div class="popCor" id="popCor" hidden role="dialog" aria-label="Escolher cor">
+  <div class="popTit"><b id="popTit">Copo</b><button type="button" class="popX" id="popX" aria-label="Fechar">✕</button></div>
+  <div class="sw" id="swCup" data-k="cup"></div><div class="sw" id="swLid" data-k="lid"></div><div class="sw" id="swCap" data-k="cap"></div>
+</div>
 <div class="board" id="board"><canvas id="cv" aria-label="Prancha com as 4 vistas da shakeira"></canvas></div>
 
 <div class="card gabEd" id="gabBox" hidden>
@@ -129,9 +150,6 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 <div class="grid">
   <div class="card prev360"><h2>Prévia 360° <small>como sai no GIF/MP4</small></h2><canvas id="pv360" width="420" height="420" aria-label="Prévia da shakeira girando"></canvas>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="pvPlay" checked> Girando</label></div>
-  <div class="card"><h2>Copo <small id="nCup"></small></h2><div class="sw" id="swCup"></div></div>
-  <div class="card"><h2>Tampa <small id="nLid"></small></h2><div class="sw" id="swLid"></div></div>
-  <div class="card"><h2>Sobretampa <small id="nCap"></small></h2><div class="sw" id="swCap"></div></div>
   <div class="card">
     <h2>Arte</h2>
     <p class="note" id="artName" style="margin-top:0">Exemplo carregado. Use PNG com fundo transparente.</p>
@@ -349,7 +367,7 @@ let raf=0;const req=(tex)=>{if(tex)drawTex();if(typeof telaGab==="function")tela
 function syncColors(){
   for(const k of["cup","lid","cap"]){const box=$("sw"+k[0].toUpperCase()+k.slice(1));
     box.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c.toLowerCase()===state[k].toLowerCase()));
-    box.querySelector("input").value=state[k];$("n"+k[0].toUpperCase()+k.slice(1)).textContent=nameOf(state[k]);}
+    box.querySelector("input").value=state[k];$("n"+k[0].toUpperCase()+k.slice(1)).textContent=nameOf(state[k]);$("d"+k[0].toUpperCase()+k.slice(1)).style.background=state[k];}
 }
 for(const k of["cup","lid","cap"]){
   const box=$("sw"+k[0].toUpperCase()+k.slice(1));
@@ -521,6 +539,29 @@ async function gerarGif(){
   finally{btn.disabled=false;btn.textContent=txt;$("velGif").disabled=false;}
 }
 $("gif360").addEventListener("click",gerarGif);
+/* ---------- barra de cores: chips no topo e clique na peça da prancha ---------- */
+const NOMES={cup:"Copo",lid:"Tampa",cap:"Sobretampa"};let popK=null;
+function abrirCor(k,x,y){
+  const pop=$("popCor");popK=k;$("popTit").textContent=NOMES[k];
+  pop.querySelectorAll(".sw").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+  document.querySelectorAll(".corChip").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+  pop.hidden=false;const w=pop.offsetWidth,h=pop.offsetHeight;
+  pop.style.left=Math.max(12,Math.min(x-w/2,innerWidth-w-12))+"px";pop.style.top=Math.max(12,Math.min(y+14,innerHeight-h-12))+"px";
+}
+function fecharCor(){$("popCor").hidden=true;popK=null;document.querySelectorAll(".corChip").forEach(b=>b.classList.remove("on"));}
+document.querySelectorAll(".corChip").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();if(popK===b.dataset.k)return fecharCor();const r=b.getBoundingClientRect();abrirCor(b.dataset.k,r.left+r.width/2,r.bottom);}));
+$("popX").addEventListener("click",fecharCor);
+document.querySelector(".conteudo").addEventListener("scroll",()=>{if(popK)fecharCor();});
+document.addEventListener("click",e=>{if(popK&&!e.target.closest("#popCor")&&!e.target.closest(".corChip")&&e.target!==cv)fecharCor();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")fecharCor();});
+cv.addEventListener("click",e=>{             // qual peça foi clicada: sobretampa, tampa ou copo
+  const r=cv.getBoundingClientRect(),X=(e.clientX-r.left)/r.width*cv.width,Y=(e.clientY-r.top)/r.height*cv.height;
+  const i=Math.floor((X-PAD)/PW);if(i<0||i>3)return fecharCor();
+  let lx=Math.round(X-PAD-i*PW),ly=Math.round(Y-PAD/2);if(ly<0||ly>=PH)return fecharCor();
+  const mir=VIEWS[i][2],mx=mir?Math.round(2*CX-lx):lx,a=(k,xx)=>xx>=0&&xx<PW?LAY[k].data[(ly*PW+xx)*4+3]:0;
+  const k=a("cap",mx)>40?"cap":a("lid",mx)>40?"lid":a("cup",lx)>40?"cup":null;
+  if(!k)return fecharCor();abrirCor(k,e.clientX,e.clientY);
+});
 const gabCv=$("gabCv"),GK=4;gabCv.width=270*GK;gabCv.height=150*GK;   // 4 px por mm na tela
 function telaGab(){
   if(state.mode!=="gab")return;
