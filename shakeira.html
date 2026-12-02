@@ -190,6 +190,7 @@ function drawTex(){
     const shift=state.rot/360*TW;
     const put=cx=>{const w=state.w*PXCM,h=w*img.height/img.width,cy=h>=TH?TH/2:h/2+(TH-h)*(1-state.y/100);for(const d of[-TW,0,TW])g.drawImage(img,cx+d-w/2,cy-h/2,w,h);};
     if(state.mode==="gab"){   // página inteira do gabarito: 270 mm = volta toda; o meio da metade esquerda fica na frente
+      // tamanho real (270 mm = volta toda) e a base do gabarito no fundo da área de impressão; Altura sobe a arte
       const h=TW*img.height/img.width,cy=h>=TH?TH/2:h/2+(TH-h)*(1-state.y/100),x0=TW/4+shift;
       for(const d of[-TW,0,TW])g.drawImage(img,x0+d,cy-h/2,TW,h);
     }
@@ -300,9 +301,9 @@ for(const k of["cup","lid","cap"]){
 const fmt={w:v=>v+" cm",y:v=>v+"%",rot:v=>v+"°"};
 for(const k of["w","y","rot"]){const el=$(k),o=$("o"+k[0].toUpperCase()+k.slice(1));el.value=state[k];o.textContent=fmt[k](state[k]);
   el.addEventListener("input",()=>{state[k]=+el.value;o.textContent=fmt[k](el.value);save();req(true);});}
-const ui=()=>{$("w").disabled=state.mode==="wrap"||state.mode==="gab";$("gabNota").hidden=state.mode!=="gab";$("fitBox").hidden=state.mode!=="wrap";$("y").disabled=state.mode==="wrap"&&state.fit==="stretch";};
+const ui=()=>{$("w").disabled=state.mode==="wrap"||state.mode==="gab";$("gabNota").hidden=state.mode!=="gab";$("fitBox").hidden=state.mode!=="wrap";$("y").disabled=(state.mode==="wrap"&&state.fit==="stretch");};
 $("mode").value=state.mode;$("fit").value=state.fit;ui();
-$("mode").addEventListener("change",e=>{state.mode=e.target.value;ui();save();req(true);});
+$("mode").addEventListener("change",e=>{state.mode=e.target.value;if(state.mode==="gab"){state.y=0;$("y").value=0;$("oY").textContent="0%";}ui();save();req(true);});
 $("fit").addEventListener("change",e=>{state.fit=e.target.value;ui();save();req(true);});
 $("bg").value=state.bg;$("bg").addEventListener("change",e=>{state.bg=e.target.value;save();req();});
 $("lbl").checked=state.lbl;$("lbl").addEventListener("change",e=>{state.lbl=e.target.checked;save();req();});
