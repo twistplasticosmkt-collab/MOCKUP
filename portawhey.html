@@ -119,6 +119,9 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
   <button type="button" class="corChip" data-k="body"><i id="dBody"></i>Recipiente <small id="nBody"></small></button>
   <button type="button" class="corChip" data-k="cap"><i id="dCap"></i>Tampa <small id="nCap"></small></button>
   <button type="button" class="corChip" data-k="base"><i id="dBase"></i>Tampa de baixo <small id="nBase"></small></button>
+  <span class="mut" style="margin-left:10px">Impressão:</span>
+  <select id="imp" style="width:auto"><option value="digital">Digital 360° (colorida)</option><option value="serigrafia">Serigrafia (1 cor)</option></select>
+  <select id="tinta" style="width:auto" hidden><option value="auto">Tinta automática (branca no preto, preta no branco)</option><option value="#ffffff">Tinta branca</option><option value="#141414">Tinta preta</option><option value="#c8102e">Tinta vermelha</option><option value="#f6c915">Tinta amarela</option><option value="#1f4fbf">Tinta azul</option><option value="#9aa0a6">Tinta prata</option></select>
 </div>
 <div class="popCor" id="popCor" hidden role="dialog" aria-label="Escolher cor">
   <div class="popTit"><b id="popTit">Recipiente</b><button type="button" class="popX" id="popX" aria-label="Fechar">✕</button></div>
@@ -127,9 +130,9 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 <div class="board" id="board"><canvas id="cv" aria-label="Prancha com as 4 vistas do porta whey"></canvas></div>
 
 <div class="card gabEd" id="gabBox">
-  <h2>Faixa de impressão 157 × 35 mm <small>volta inteira do porta whey</small></h2>
-  <p class="note" style="margin-top:0">Arraste a arte para mover e use a rodinha do mouse (ou a barra Tamanho) para aumentar ou diminuir. As áreas tracejadas são o padrão: <b>FRENTE</b> e <b>VERSO</b> (5 × 3 cm). As pontas da faixa ficam do lado da alcinha.</p>
-  <div class="gabWrap"><canvas id="gabCv" aria-label="Faixa 157 por 35 mm"></canvas></div>
+  <h2>Faixa de impressão 175 × 36 mm <small>volta inteira do porta whey</small></h2>
+  <p class="note" style="margin-top:0">Arraste a arte para mover e use a rodinha do mouse (ou a barra Tamanho) para aumentar ou diminuir. As áreas tracejadas são o padrão: <b>FRENTE</b> e <b>VERSO</b> (5 × 3 cm). A frente fica no meio da faixa e as pontas (a emenda) ficam embaixo da alcinha, como no gabarito da impressora 360°.</p>
+  <div class="gabWrap"><canvas id="gabCv" aria-label="Faixa 175 por 36 mm"></canvas></div>
   <div class="row" style="margin-top:10px">
     <label class="btn file">Arte da frente<input type="file" id="fFrente" accept="image/*"></label>
     <label class="btn file">Arte do verso<input type="file" id="fVerso" accept="image/*"></label>
@@ -137,16 +140,16 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     <span class="seg row" role="group" aria-label="Arte selecionada"><button class="btn" id="selF" type="button">Frente</button><button class="btn" id="selV" type="button">Verso</button></span>
   </div>
   <div class="row" style="margin-top:8px">
-    <div class="rng" style="flex:1;min-width:220px;margin:0"><label for="gabTam">Tamanho</label><input type="range" id="gabTam" min="5" max="157" step="0.5"><output id="oGabTam"></output></div>
+    <div class="rng" style="flex:1;min-width:220px;margin:0"><label for="gabTam">Tamanho</label><input type="range" id="gabTam" min="5" max="175" step="0.5"><output id="oGabTam"></output></div>
     <button class="btn" id="gabGirar" type="button">Girar 180°</button>
     <button class="btn" id="gabPadrao" type="button">Voltar ao padrão</button>
     <button class="btn" id="gabTirar" type="button">Remover artes</button>
   </div>
   <div class="row" style="margin-top:8px">
-    <label class="chk" style="margin:0"><input type="checkbox" id="gabInv" checked> Arquivo de impressão girado 180° (como a impressora)</label>
+    <label class="chk" style="margin:0"><input type="checkbox" id="gabInv"> Arquivo de impressão girado 180° (como a impressora)</label>
     <button class="btn pri" id="gabBaixar" type="button">Baixar arquivo de impressão</button>
   </div>
-  <p class="note">O arquivo de impressão sai em PNG 157 × 35 mm a 300 dpi, com fundo transparente. Arte da faixa inteira (157 × 35 mm) entra ocupando a faixa toda.</p>
+  <p class="note">O arquivo de impressão sai em PNG 175 × 36 mm a 300 dpi, com fundo transparente. Arte da faixa inteira (175 × 36 mm) entra ocupando a faixa toda.</p>
 </div>
 
 <div class="grid">
@@ -157,7 +160,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     <select id="bg" aria-label="Fundo da imagem"><option value="w">Fundo branco</option><option value="g">Fundo cinza claro</option><option value="t">Fundo transparente</option></select>
     <label class="chk"><input type="checkbox" id="lbl" checked> Mostrar nome das vistas</label>
     <label class="chk"><input type="checkbox" id="alca" checked> Mostrar a alcinha</label>
-    <p class="note">Medidas: 50 mm de diâmetro × 75 mm de altura. Faixa de impressão: 157 mm de volta × 35 mm de altura.</p>
+    <p class="note">Cores: branco e preto. Medidas: 50 mm de diâmetro × 75 mm de altura. Faixa de impressão: 175 mm de volta × 36 mm de altura.</p>
   </div>
 </div>
 </main>
@@ -173,12 +176,14 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 const $=id=>document.getElementById(id);
 const COLORS=[["Laranja","#ff5f0f"],["Branco","#f4f4f2"],["Preto","#17191c"],["Azul","#1f4fbf"],["Azul claro","#2aa6e8"],["Cinza","#8a9099"],["Vermelho","#d3222a"],["Amarelo","#f6c915"],["Verde","#2e9e48"],["Verde limão","#9bd12a"],["Rosa","#ec4f9a"],["Roxo","#6b3fb8"],["Marrom","#6b4226"]];
 const nameOf=h=>(COLORS.find(c=>c[1].toLowerCase()===h.toLowerCase())||["Personalizada"])[0];
-const state={body:"#f4f4f2",cap:"#f4f4f2",base:"#f4f4f2",bg:"w",lbl:true,alca:true};
+const CORES_PW=[["Branco","#f4f4f2"],["Preto","#17191c"]];                 // o porta whey só existe em branco e preto
+const state={body:"#f4f4f2",cap:"#f4f4f2",base:"#f4f4f2",bg:"w",lbl:true,alca:true,imp:"digital",tinta:"auto"};
 try{Object.assign(state,JSON.parse(localStorage.getItem("pw4v")||"{}"))}catch(e){}
+for(const k of["body","cap","base"])if(!CORES_PW.some(c=>c[1]===state[k]))state[k]="#f4f4f2";
 const save=()=>{try{localStorage.setItem("pw4v",JSON.stringify(state))}catch(e){}};
 
 /* ---------- medidas do porta whey (mm) ---------- */
-const FX={c:157,h:35,y0:12.2};                 // faixa: 157 mm de volta, 35 mm de altura, começa logo acima do frisinho
+const FX={c:175,h:36,y0:12.0};                 // área de impressão: 175 mm de volta × 36 mm de altura, logo acima do frisinho
 const ALT=75,RAIO=25;
 
 /* ---------- modelo 3D (torno + alcinha) ---------- */
@@ -201,7 +206,7 @@ function montarModelo(){
   const tampa=[[15.4,62.2],[16.45,62.3],[16.6,62.7],[16.6,64.0],[16.3,64.3],[16.3,73.6],...arco(15.4,73.6,0.9,0,Math.PI/2,5).slice(1),[0,74.5]];
   const m=[torno(base,128,2),torno(corpo,128,0),torno(tampa,128,1)];
   // alcinha: placa com furo, presa no ombro do lado da emenda da faixa
-  const ang=-Math.PI/2,rA=18.6,rB=25.8,yA=48.5,yB=68.3,e=1.25;   // em pé, saindo do ombro
+  const ang=Math.PI,rA=18.6,rB=25.8,yA=48.5,yB=68.3,e=1.25;   // em pé, saindo do ombro
   const s=Math.sin(ang),c=Math.cos(ang),tx=Math.cos(ang),tz=-Math.sin(ang);   // radial (s,0,c) e tangente (tx,0,tz)
   const box={P:[],N:[],T:[],Q:[],I:[]};
   const v=(r,y,t)=>[r*s+t*tx,y,r*c+t*tz];
@@ -240,7 +245,7 @@ function iniciarGL(){
         if(vp.y<62.6)ao=0.7;else if(vp.y<64.4)ao=0.9;}
       else{cor=cBody;
         if(vp.y<12.0)ao=0.75;if(vp.y>60.0)ao=0.8;
-        if(temArte>0.5&&vp.y>=Y0&&vp.y<=Y1){float a=atan(vp.x,vp.z);float u=fract(0.25+a/(2.0*PI));float v=(Y1-vp.y)/(Y1-Y0);
+        if(temArte>0.5&&vp.y>=Y0&&vp.y<=Y1){float a=atan(vp.x,vp.z);float u=fract(0.5+a/(2.0*PI));float v=(Y1-vp.y)/(Y1-Y0);
           vec4 tx=texture2D(art,vec2(u,v));cor=mix(cor,tx.rgb,tx.a);}
       }
       vec3 N=normalize(R*n);if(vt>2.5&&N.z<0.0)N=-N;
@@ -266,9 +271,11 @@ function iniciarGL(){
 const hex3=h=>{const v=parseInt(h.slice(1),16);return[(v>>16&255)/255,(v>>8&255)/255,(v&255)/255];};
 const ARTE_K=16;                                          // px por mm na textura da faixa
 const artCv=document.createElement("canvas");artCv.width=FX.c*ARTE_K;artCv.height=FX.h*ARTE_K;let temArte=false;
+function corTinta(){return state.tinta!=="auto"?state.tinta:(state.body==="#17191c"?"#ffffff":"#141414");}
+function umaCor(g,w,h){if(state.imp!=="serigrafia")return;g.save();g.globalCompositeOperation="source-in";g.fillStyle=corTinta();g.fillRect(0,0,w,h);g.restore();}
 function enviarArte(){
   const g=artCv.getContext("2d");g.clearRect(0,0,artCv.width,artCv.height);
-  temArte=elems().length>0;if(temArte){g.imageSmoothingQuality="high";desenhaGab(g,ARTE_K,false);}
+  temArte=elems().length>0;if(temArte){g.imageSmoothingQuality="high";desenhaGab(g,ARTE_K,false);umaCor(g,artCv.width,artCv.height);}
   if(!G)return;gl.bindTexture(gl.TEXTURE_2D,G.tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,artCv);
 }
@@ -317,8 +324,8 @@ function syncColors(){for(const k in SUF){const box=$("sw"+SUF[k]);
   box.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c.toLowerCase()===state[k].toLowerCase()));
   box.querySelector("input").value=state[k];$("n"+SUF[k]).textContent=nameOf(state[k]);$("d"+SUF[k]).style.background=state[k];}}
 for(const k in SUF){const box=$("sw"+SUF[k]);
-  box.innerHTML=COLORS.map(([n,h])=>`<button type="button" data-c="${h}" title="${n}" aria-label="${n}" style="background:${h}"></button>`).join("")+`<input type="color" aria-label="Cor personalizada">`;
-  box.addEventListener("click",e=>{const b=e.target.closest("button");if(b){state[k]=b.dataset.c;syncColors();save();req();}});
+  box.innerHTML=CORES_PW.map(([n,h])=>`<button type="button" data-c="${h}" title="${n}" aria-label="${n}" style="background:${h}"></button>`).join("")+`<input type="color" aria-label="Cor personalizada" hidden>`;
+  box.addEventListener("click",e=>{const b=e.target.closest("button");if(b){state[k]=b.dataset.c;syncColors();save();req(k==="body"&&state.imp==="serigrafia");}});
   box.querySelector("input").addEventListener("input",e=>{state[k]=e.target.value;syncColors();save();req();});}
 let popK=null;
 function abrirCor(k,x,y){const pop=$("popCor");popK=k;$("popTit").textContent=NOMES[k];
@@ -340,27 +347,30 @@ cv.addEventListener("click",e=>{                // qual peça foi clicada (pela 
   const k=ymm>61.8?"cap":ymm<11.4?"base":"body";abrirCor(k,e.clientX,e.clientY);
 });
 
-/* ---------- faixa 157 x 35 mm (frente/verso) ---------- */
+/* ---------- faixa 175 x 36 mm (frente/verso) ---------- */
 let img=null,img2=null;
-const ZONA={w:50,h:30,fx:FX.c/4,vx:FX.c*3/4,cy:FX.h/2+0.6};
+const ZONA={w:50,h:30,fx:FX.c/2,vx:FX.c,cy:FX.h/2};       // frente no meio da faixa; verso na emenda (embaixo da alcinha)
 const GAB={f:null,v:null,sel:"f",mesma:true};
 const faixaInteira=im=>im&&Math.abs(im.width/im.height-FX.c/FX.h)<0.3;
 function padrao(lado,im){if(!im)return null;const a=im.width/im.height;
   if(faixaInteira(im))return{x:FX.c/2,y:FX.h/2,w:FX.c,rot:0};
   const w=Math.min(ZONA.w,ZONA.h*a);return{x:lado==="f"?ZONA.fx:ZONA.vx,y:ZONA.cy,w:Math.round(w*10)/10,rot:0};}
 function elems(){const o=[];if(img){GAB.f=GAB.f||padrao("f",img);o.push(["f",img,GAB.f]);}
-  if(GAB.mesma){if(img&&!faixaInteira(img)&&GAB.f)o.push(["v",img,{...GAB.f,x:GAB.f.x+FX.c/2}]);}
+  if(GAB.mesma){if(img&&!faixaInteira(img)&&GAB.f)o.push(["v",img,{...GAB.f,x:(GAB.f.x+FX.c/2)%FX.c}]);}
   else if(img2){GAB.v=GAB.v||padrao("v",img2);o.push(["v",img2,GAB.v]);}
   return o;}
 function desenhaGab(g,k,guias){
   if(guias){g.fillStyle="#fff";g.fillRect(0,0,FX.c*k,FX.h*k);
     g.save();g.setLineDash([6,5]);g.lineWidth=1.5;g.strokeStyle="#c8102e";
-    for(const [x,t] of[[ZONA.fx,"FRENTE"],[ZONA.vx,"VERSO"]]){g.strokeRect((x-ZONA.w/2)*k,(ZONA.cy-ZONA.h/2)*k,ZONA.w*k,ZONA.h*k);
-      g.fillStyle="#c8102e";g.font=`700 ${Math.round(1.8*k)}px Archivo, sans-serif`;g.textAlign="left";g.fillText(t,(x-ZONA.w/2+0.8)*k,(ZONA.cy-ZONA.h/2-0.5)*k);}
-    g.strokeStyle="#9aa1ab";g.lineWidth=1;g.beginPath();g.moveTo(FX.c/2*k,0);g.lineTo(FX.c/2*k,FX.h*k);g.stroke();g.restore();}
+    g.fillStyle="#c8102e";g.font=`700 ${Math.round(1.8*k)}px Archivo, sans-serif`;
+    for(const [x,t] of[[ZONA.fx,"FRENTE"],[0,"VERSO"],[FX.c,"VERSO"]]){g.strokeRect((x-ZONA.w/2)*k,(ZONA.cy-ZONA.h/2)*k,ZONA.w*k,ZONA.h*k);
+      g.textAlign=x===0?"left":x===FX.c?"right":"center";g.fillText(t,(x===0?1:x===FX.c?FX.c-1:x)*k,(ZONA.cy-ZONA.h/2-0.6)*k);}
+    g.fillStyle="#9aa1ab";g.font=`600 ${Math.round(1.6*k)}px Archivo, sans-serif`;g.textAlign="left";g.fillText("◂ emenda (alcinha)",1*k,(FX.h-1)*k);g.textAlign="right";g.fillText("emenda (alcinha) ▸",(FX.c-1)*k,(FX.h-1)*k);g.restore();}
   for(const [lado,im,p] of elems()){const w=p.w*k,h=w*im.height/im.width;
-    g.save();g.translate(p.x*k,p.y*k);if(p.rot)g.rotate(Math.PI);g.drawImage(im,-w/2,-h/2,w,h);g.restore();
-    if(guias&&(lado===GAB.sel||(GAB.mesma&&lado==="v"))){g.save();g.setLineDash([4,4]);g.strokeStyle="#1e6fd9";g.lineWidth=1.5;g.strokeRect(p.x*k-w/2,p.y*k-h/2,w,h);g.restore();}}
+    for(const d of p.w>=FX.c-0.5?[0]:[-FX.c,0,FX.c]){        // a faixa dá a volta: o que passa de uma ponta aparece na outra
+      const x=(p.x+d)*k;if(x+w/2<0||x-w/2>FX.c*k)continue;
+      g.save();g.translate(x,p.y*k);if(p.rot)g.rotate(Math.PI);g.drawImage(im,-w/2,-h/2,w,h);g.restore();
+      if(guias&&(lado===GAB.sel||(GAB.mesma&&lado==="v"))){g.save();g.setLineDash([4,4]);g.strokeStyle="#1e6fd9";g.lineWidth=1.5;g.strokeRect(x-w/2,p.y*k-h/2,w,h);g.restore();}}}
   if(guias){g.save();g.strokeStyle="#7b8490";g.lineWidth=1.5;g.strokeRect(0.75,0.75,FX.c*k-1.5,FX.h*k-1.5);g.restore();}
 }
 const gabCv=$("gabCv"),GK=7;gabCv.width=FX.c*GK;gabCv.height=FX.h*GK;
@@ -371,13 +381,17 @@ const gabMudou=()=>req(true);
 function posMM(e){const r=gabCv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*FX.c,(e.clientY-r.top)/r.height*FX.h];}
 let arrasto=null;
 gabCv.addEventListener("pointerdown",e=>{const [x,y]=posMM(e);let alvo=null;
-  for(const [lado,im,p] of elems().reverse()){const h=p.w*im.height/im.width;if(Math.abs(x-p.x)<=p.w/2&&Math.abs(y-p.y)<=h/2){alvo=lado;break;}}
+  const dist=(x,px)=>{let d=x-px;d-=Math.round(d/FX.c)*FX.c;return d;};
+  let dxa=0;
+  for(const [lado,im,p] of elems().reverse()){const h=p.w*im.height/im.width,dd=p.w>=FX.c-0.5?x-p.x:dist(x,p.x);if(Math.abs(dd)<=p.w/2&&Math.abs(y-p.y)<=h/2){alvo=lado;dxa=dd;break;}}
   if(!alvo)return;
-  if(alvo==="v"&&GAB.mesma){alvo="f";arrasto={dx:x-(GAB.f.x+FX.c/2),dy:y-GAB.f.y,off:FX.c/2};}else{const p=GAB[alvo];arrasto={dx:x-p.x,dy:y-p.y,off:0};}
+  if(alvo==="v"&&GAB.mesma)alvo="f";
+  {const p=GAB[alvo];arrasto={x0:x,px:p.x,dy:y-p.y};}
   GAB.sel=alvo;gabCv.setPointerCapture(e.pointerId);gabCv.style.cursor="grabbing";telaGab();});
 gabCv.addEventListener("pointermove",e=>{if(!arrasto)return;const p=GAB[GAB.sel];if(!p)return;const [x,y]=posMM(e);
-  let nx=x-arrasto.dx-arrasto.off,ny=y-arrasto.dy;const z=GAB.sel==="f"?ZONA.fx:ZONA.vx;
-  if(p.w<FX.c){if(Math.abs(nx-z)<1)nx=z;if(Math.abs(ny-ZONA.cy)<0.8)ny=ZONA.cy;}
+  let nx=arrasto.px+(x-arrasto.x0),ny=y-arrasto.dy;
+  if(p.w<FX.c){nx=((nx%FX.c)+FX.c)%FX.c;const z=GAB.sel==="f"?ZONA.fx:ZONA.vx;
+    for(const zz of[z,z-FX.c,z+FX.c,0,FX.c])if(Math.abs(nx-zz)<1)nx=zz;if(Math.abs(ny-ZONA.cy)<0.8)ny=ZONA.cy;}
   p.x=Math.round(nx*10)/10;p.y=Math.round(ny*10)/10;req(true);});
 const solta=()=>{if(arrasto){arrasto=null;gabCv.style.cursor="grab";gabMudou();}};
 gabCv.addEventListener("pointerup",solta);gabCv.addEventListener("pointercancel",solta);
@@ -401,11 +415,14 @@ $("gabBaixar").addEventListener("click",()=>{
   if(!elems().length)return toast("Suba a arte primeiro");
   const D=300/25.4,c=document.createElement("canvas");c.width=Math.round(FX.c*D);c.height=Math.round(FX.h*D);const g=c.getContext("2d");
   if($("gabInv").checked){g.translate(c.width,c.height);g.rotate(Math.PI);}
-  g.imageSmoothingQuality="high";desenhaGab(g,D,false);
-  c.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="Faixa porta whey 157x35 "+new Date().toLocaleDateString("pt-BR").replace(/\//g,"-")+".png";document.body.appendChild(a);a.click();a.remove();toast("Arquivo de impressão baixado (300 dpi)");},"image/png");
+  g.imageSmoothingQuality="high";desenhaGab(g,D,false);umaCor(g,c.width,c.height);
+  c.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="Faixa porta whey 175x36 "+new Date().toLocaleDateString("pt-BR").replace(/\//g,"-")+".png";document.body.appendChild(a);a.click();a.remove();toast("Arquivo de impressão baixado (300 dpi)");},"image/png");
 });
 
 /* ---------- prancha: opções e salvar ---------- */
+$("imp").value=state.imp;$("tinta").value=state.tinta;$("tinta").hidden=state.imp!=="serigrafia";
+$("imp").addEventListener("change",e=>{state.imp=e.target.value;$("tinta").hidden=state.imp!=="serigrafia";save();req(true);});
+$("tinta").addEventListener("change",e=>{state.tinta=e.target.value;save();req(true);});
 $("bg").value=state.bg;$("bg").addEventListener("change",e=>{state.bg=e.target.value;save();req();});
 $("lbl").checked=state.lbl;$("lbl").addEventListener("change",e=>{state.lbl=e.target.checked;save();req();});
 $("alca").checked=state.alca;$("alca").addEventListener("change",e=>{state.alca=e.target.checked;save();req();});
@@ -566,7 +583,8 @@ function pvLoop(t){requestAnimationFrame(pvLoop);
   try{g.drawImage(render3D(420,420,pvA,PVK,210,378),0,0);}catch(e){}
 }
 
-try{iniciarGL();syncColors();telaGab();render();requestAnimationFrame(pvLoop);}
+try{iniciarGL();syncColors();telaGab();render();requestAnimationFrame(pvLoop);
+  const ex=new Image();ex.onload=()=>{if(!img&&!img2){img=ex;GAB.f=padrao("f",ex);req(true);}};ex.src="imagens/portawhey_exemplo.webp";}
 catch(e){$("board").innerHTML='<p style="padding:30px">Não foi possível iniciar o 3D neste navegador: '+e.message+'</p>';}
 
 </script>
