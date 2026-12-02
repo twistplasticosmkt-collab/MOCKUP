@@ -82,6 +82,7 @@
   .prod.sel .cores{display:block}
   .opts{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;margin:4px 0 8px;font-size:12px;color:var(--mut)}
   body.sem-l2 .so-l2, body.sem-tx .so-tx, body.so1 .so-mais{display:none !important}
+  .corL{display:flex;align-items:center;gap:6px}.corL input[type=color]{width:30px;height:26px;padding:0;border:1px solid var(--linha,#ddd);border-radius:6px}
   .tab{display:grid;grid-template-columns:auto repeat(var(--ncol,1),1fr);gap:5px 8px;align-items:center;margin:4px 0;font-size:12px;color:var(--mut)}
   .tab b{font-weight:700;color:var(--tx)}
   .tab select{font-size:12px;padding:4px}
@@ -208,7 +209,12 @@
       <label title="Gera as páginas duas vezes: uma com a cor padrão Twist e outra com a logo colorida"><input type="radio" name="modo" value="ambas"><span class="bol" style="background:conic-gradient(#141414 0 25%,#fff 0 50%,#e53935 0 62%,#fbc02d 0 75%,#43a047 0 87%,#1e88e5 0)"></span>Padrão + colorida</label>
       <label><input type="radio" name="modo" value="unica">Uma cor só <input type="color" id="corUnica" value="#000000"></label>
     </div>
-    <div class="mut" style="margin-top:7px">Padrão Twist: cor da tampa, branca nas garrafas coloridas. Tamanho, altura e cor por produto ficam no card de cada produto.</div>
+    <div class="cfg so-mais" style="margin-top:10px">
+      <span>Cor logo 1</span><span class="corL"><select id="cor0" class="vira-seg"><option value="geral">Igual</option><option value="padrao">Twist</option><option value="original">Original</option><option value="unica">Uma cor</option></select><input type="color" id="corU0" value="#000000" title="Cor da logo 1" hidden></span>
+      <span class="so-l2">Cor logo 2</span><span class="corL so-l2"><select id="cor1" class="vira-seg so-l2"><option value="geral">Igual</option><option value="padrao">Twist</option><option value="original">Original</option><option value="unica">Uma cor</option></select><input type="color" id="corU1" value="#000000" title="Cor da logo 2" hidden></span>
+      <span class="so-tx">Cor texto</span><span class="corL so-tx"><select id="cor2" class="vira-seg so-tx"><option value="geral">Igual</option><option value="padrao">Twist</option><option value="original">Original</option><option value="unica">Uma cor</option></select><input type="color" id="corU2" value="#000000" title="Cor do texto" hidden></span>
+    </div>
+    <div class="mut" style="margin-top:7px">Padrão Twist: cor da tampa, branca nas garrafas coloridas. Com mais de uma arte, cada uma pode ter a sua cor: "Igual" segue a escolha acima (ex.: logo 1 Original e logo 2 Twist). Tamanho, altura e cor por produto ficam no card de cada produto.</div>
   </div>
 
   <div class="bloco">
@@ -298,6 +304,14 @@ function tintaDe(prod, item){
   if (modo === "original") return null;
   if (modo === "unica") return unica;
   return est.prods[prod.chave].ink[item.id] || tintaPadrao(item);
+}
+/* cor de cada arte (0 = logo 1, 1 = logo 2, 2 = texto): "Igual acima" segue a cor geral */
+function tintaArte(n, base, padrao){
+  const el = $('#cor'+n), m = el ? el.value : "geral";
+  if (m === "geral") return base;
+  if (m === "original") return null;
+  if (m === "unica") return $('#corU'+n).value;
+  return padrao;
 }
 function nomeModo(prod){
   const [modo, unica] = modoCor(prod);
@@ -646,7 +660,7 @@ function empilhar(slots, cfg, cm){
 function faceCanvas(lay, cm, ink, wpx, hpx){
   const c = novoCanvas(wpx, hpx), x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
   const k = Math.min(wpx/cm[0], hpx/cm[1]), ox = (wpx - cm[0]*k)/2, oy = (hpx - cm[1]*k)/2;
-  for (const l of lay) x.drawImage(variante(l.n, ink, l.giro), ox + l.x*k, oy + l.y*k, l.w*k, l.h*k);
+  for (const l of lay) x.drawImage(variante(l.n, typeof ink === 'function' ? ink(l.n) : ink, l.giro), ox + l.x*k, oy + l.y*k, l.w*k, l.h*k);
   return c;
 }
 const ABA = { tam: 0.9, pos: 0.5 };
@@ -676,7 +690,8 @@ function logoNaArea(ctx, S, prod, item, lay, cm, area, k, off, curvo, artes, R){
   let [ax, ay, aw, ah] = area;
   ax = off[0] + ax*k; ay = off[1] + ay*k; aw *= k; ah *= k;
   const Q = artes ? R : S;
-  let arte = faceCanvas(lay, cm, tintaDe(prod, item), aw*Q, ah*Q);
+  const base = tintaDe(prod, item), padrao = est.prods[prod.chave].ink[item.id] || tintaPadrao(item);
+  let arte = faceCanvas(lay, cm, n => tintaArte(n, base, padrao), aw*Q, ah*Q);
   if (curvo) arte = curvar(arte, (item.corpo_w ? item.corpo_w*k : aw*1.08) * Q);
   const x = (ax + aw/2) - arte.width/2/Q, y = (ay + ah/2) - arte.height/2/Q;
   if (artes) artes.push({ c: arte, x, y, R });
@@ -772,7 +787,8 @@ async function paginaMedidas(S, prod, fc, linhas, R){
   const am = ctx.getImageData(Math.round(mx*S), Math.round(my*S), Math.max(1, Math.round(mw*S)), Math.max(1, Math.round(mh*S))).data;
   let soma = 0, qt = 0; for (let i=0;i<am.length;i+=64){ soma += .299*am[i]+.587*am[i+1]+.114*am[i+2]; qt++; }
   const modoM = modoCor(prod)[0];                       // logo colorida: mostra colorida tambem nas medidas
-  const ink = modoM === "original" || modoM === "ambas" ? null : qt && soma/qt < 120 ? "#ffffff" : "#000000";
+  const contraste = qt && soma/qt < 120 ? "#ffffff" : "#000000", base = modoM === "original" || modoM === "ambas" ? null : contraste;
+  const ink = n => tintaArte(n, base, contraste);
   const lay = layoutCm(prod, fc.slots, prod.area_cm);
   const fPrin = faceCanvas(lay, prod.area_cm, ink, mw*Q, mh*Q);
   if (artes) artes.push({ c: fPrin, x: mx, y: my, R }); else ctx.drawImage(fPrin, Math.round(mx*S), Math.round(my*S));
@@ -1202,7 +1218,9 @@ function gerarTexto(){
 ['#texto', '#fonte', '#negrito'].forEach(id => $(id).addEventListener('input', () => { gerarTexto(); visibilidade(); agendar(); }));
 $('#ori2').addEventListener('input', agendar);
 
-document.querySelectorAll('input[name=modo], #corUnica, #giro, #modo2, #modoT').forEach(el => el.addEventListener('input', agendar));
+document.querySelectorAll('input[name=modo], #corUnica, #giro, #modo2, #modoT, #cor0, #cor1, #cor2, #corU0, #corU1, #corU2').forEach(el => el.addEventListener('input', agendar));
+function mostrarCorU(){ [0,1,2].forEach(n => { $('#corU'+n).hidden = $('#cor'+n).value !== "unica"; }); }
+['#cor0','#cor1','#cor2'].forEach(id => $(id).addEventListener('change', mostrarCorU));
 montarProdutos(); visibilidade(); resumoMedidas();
 /* Ctrl+V: cola a logo direto. Vai para a Logo 2 se o mouse estiver em cima do quadro dela; senao, Logo 1. */
 let alvoCola = 0;
@@ -1219,7 +1237,7 @@ document.addEventListener('paste', e => {
 
 /* ---------- historico de pedidos (IndexedDB, fica neste navegador) ---------- */
 let pedidoAtual = null, criadoAtual = null;
-const CAMPOS = ['texto', 'fonte', 'ori0', 'ori1', 'ori2', 'modo2', 'modoT', 'giro', 'corUnica'];
+const CAMPOS = ['texto', 'fonte', 'ori0', 'ori1', 'ori2', 'modo2', 'modoT', 'giro', 'corUnica', 'cor0', 'cor1', 'cor2', 'corU0', 'corU1', 'corU2'];
 let banco = null;
 function abrirBanco(){
   if (banco) return banco;
@@ -1317,7 +1335,8 @@ async function aplicarPedido(p){
       document.querySelector(`.prep[data-n="${n}"]`).style.display = "none";
     }
   }
-  CAMPOS.forEach(id => { if (p.campos[id] !== undefined) $('#'+id).value = p.campos[id]; });
+  CAMPOS.forEach(id => { if (p.campos[id] !== undefined) $('#'+id).value = p.campos[id]; else if (/^cor\d$/.test(id)) $('#'+id).value = "geral"; });
+  mostrarCorU();
   $('#negrito').checked = !!p.campos.negrito;
   const rm = document.querySelector(`input[name=modo][value="${p.campos.modo}"]`); if (rm) rm.checked = true;
   gerarTexto(); cacheVar.clear();
