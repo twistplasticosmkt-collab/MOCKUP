@@ -95,6 +95,13 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 <style>.dropz{border:2px dashed var(--line);border-radius:12px;padding:22px 12px;text-align:center;cursor:pointer;color:var(--mute);font-size:13px;margin-bottom:6px}
 .dropz.on,.dropz:hover{border-color:#c8102e;color:#c8102e}.dropz.tem{border-style:solid;border-color:#1a9c55;color:#1a7a44;font-weight:600}
 #cliente{padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}[hidden]{display:none!important}
+.foto{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;background:#fafafa}
+.foto b{font-size:14px}.foto span{font-size:12.5px;color:var(--mute)}
+.iagrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.iabox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;background:#fffafa}
+.iabox b{font-size:14px}.iabox span{font-size:12.5px;color:var(--mute)}
+.iabox .btn{justify-content:center}
+#iaNota{color:#b86b00;font-weight:600}
 .topo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px max(4vw,16px) 0}
 .btn.grande{min-height:48px;font-size:15px;letter-spacing:.2px}
 .btn.mini{min-height:32px;padding:4px 10px;font-size:12.5px}
@@ -245,6 +252,15 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <button class="btn" id="bPdf">PDF vetor</button>
       <button class="btn" id="bCopiar">Copiar</button>
     </div>
+    <div class="foto">
+      <b>Fotolito de serigrafia</b>
+      <span id="fotoNota">Sempre preto, no tamanho da largura acima. Logo de encaixe: use COLORIDA 2D e cada cor vira um clichê, um ao lado do outro.</span>
+      <div class="mmgrid" style="margin-top:6px">
+        <label>Espaço entre clichês (mm)<input type="number" id="espMm" min="0" step="1" value="10"></label>
+        <label class="chk" style="margin:18px 0 0;flex-direction:row;color:var(--ink)"><input type="checkbox" id="cruzReg" checked> Cruz de registro</label>
+      </div>
+      <button class="btn pri" id="bFoto" style="margin-top:8px;justify-content:center">FOTOLITO (PDF vetor)</button>
+    </div>
   </div>
 
   <div>
@@ -259,6 +275,29 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
         <figure><figcaption>Original <span id="dimA"></span></figcaption><div class="vis" id="visA"><div class="cvw"><canvas id="antes"></canvas><canvas id="sel"></canvas></div></div></figure>
         <figure><figcaption id="capB">Resultado</figcaption><div class="vis" id="visB"><canvas id="depois"></canvas><img id="vetImg" alt="Prévia do vetor" hidden></div></figure>
       </div>
+    </div>
+    <div class="card ia" style="margin-top:12px">
+      <h2>Inteligência artificial <small id="iaGasto"></small></h2>
+      <p class="note" style="margin-top:0">Só gasta crédito quando você clica. Use quando o tratamento grátis não resolver (logo 3D, com relevo, brilho, foto de fachada).</p>
+      <div class="iagrid">
+        <div class="iabox">
+          <b>Achatar 3D com IA</b>
+          <span>Redesenha a logo 2D chapada · Recraft ~US$ 0,04</span>
+          <div class="row" style="gap:6px;margin-top:6px">
+            <select id="iaCor" style="width:auto;min-height:34px;font-size:13px"><option value="preta">Toda preta</option><option value="cores">Cores da marca</option></select>
+            <label class="note" style="margin:0;display:flex;align-items:center;gap:6px">Força <input type="range" id="iaForca" min="0.2" max="0.9" step="0.05" value="0.55" style="width:90px"><output id="oIaForca">0,55</output></label>
+          </div>
+          <button class="btn pri mini" id="bIaAchatar" style="margin-top:8px">✨ Achatar com IA</button>
+        </div>
+        <div class="iabox">
+          <b>Vetor para produção</b>
+          <span>Manda o resultado atual (sem fundo e chapado)</span>
+          <button class="btn mini" id="bIaRecraftVet" style="margin-top:8px">Vetorizar na Recraft · ~US$ 0,01</button>
+          <button class="btn mini" id="bIaVectorizer" style="margin-top:6px">Vetorizar no Vectorizer.AI · 1 crédito</button>
+        </div>
+      </div>
+      <p class="note" id="iaNota" hidden></p>
+      <button class="btn mini" id="bVoltarCliente" hidden style="margin-top:8px">↩ Voltar para a logo que o cliente mandou</button>
     </div>
     <div class="card" id="diagCard" style="margin-top:12px" hidden>
       <h2>O que o sistema encontrou</h2>
@@ -278,6 +317,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <label class="chk" style="margin:0"><input type="checkbox" id="lotePng" checked> PNG</label>
       <label class="chk" style="margin:0"><input type="checkbox" id="loteSvg"> SVG</label>
       <label class="chk" style="margin:0"><input type="checkbox" id="lotePdf"> PDF</label>
+      <label class="chk" style="margin:0"><input type="checkbox" id="loteFoto"> Fotolito</label>
       <button class="btn pri" id="bLoteRodar" disabled>Processar</button>
       <button class="btn" id="bLoteZip" disabled>Baixar tudo (ZIP)</button>
     </div>

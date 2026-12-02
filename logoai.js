@@ -16,6 +16,7 @@
     $("st").textContent = "abrindo…";
     try {
       const c = await M.lerArquivo(f);
+      S.origCliente = null; $("bVoltarCliente").hidden = true; $("iaNota").hidden = true;
       S.orig = c; S.nome = (f.name || "logo").replace(/\.[^.]+$/, "") || "logo";
       S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null; S.hist = []; S.cfg = Object.assign(PADRAO(), { corUnica: S.cfg.corUnica }); S.ferr = null;
       Object.keys(C).forEach(k => C[k] = null);
@@ -49,7 +50,7 @@
   function aplicarFoto(f) { const o = JSON.parse(f); S.ed = o.ed; S.modo = o.modo; S.cfg = o.cfg; S.palEd = o.palEd; S.atual = f; syncControles(); atualizar(); botoesHist(); }
   function botoesHist() { $("bDesfazer").disabled = !S.hist.length; $("bRestaurar").disabled = !S.orig || S.atual === S.inicial; }
   $("bDesfazer").addEventListener("click", () => { if (S.hist.length) aplicarFoto(S.hist.pop()); });
-  $("bRestaurar").addEventListener("click", () => { if (!S.inicial) return; S.hist.push(S.atual); aplicarFoto(S.inicial); toast("Voltou para a logo original"); });
+  $("bRestaurar").addEventListener("click", () => { if (!S.inicial) return; if (S.origCliente) { $("bVoltarCliente").click(); return; } S.hist.push(S.atual); aplicarFoto(S.inicial); toast("Voltou para a logo original"); });
   document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("bDesfazer").click(); } });
 
   /* ---------------- controles ---------------- */
@@ -153,7 +154,7 @@
   }
   function desenharOriginal() {
     const a = $("antes"), v = C.vista; a.width = v.width; a.height = v.height; a.getContext("2d").drawImage(v, 0, 0);
-    $("dimA").textContent = `(${S.orig.width} × ${S.orig.height} px)`; desenharSel();
+    $("dimA").textContent = S.origCliente ? `· redesenhada pela IA (${S.orig.width} × ${S.orig.height} px)` : `(${S.orig.width} × ${S.orig.height} px)`; desenharSel();
   }
   function desenharSel() {
     const s = $("sel"), a = $("antes"); s.width = a.width; s.height = a.height; const g = s.getContext("2d");
@@ -254,6 +255,19 @@
   $("bPng").addEventListener("click", async () => { if (!C.R) return; $("st").textContent = "gerando PNG…"; await espera(); const b = await gerarPng(); if (b) { baixar(b, nomeSaida("png")); toast("PNG baixado"); } $("st").textContent = ""; });
   $("bSvg").addEventListener("click", async () => { if (!C.R) return; $("st").textContent = "vetorizando…"; await espera(); const o = gerarVetor(); if (!o) return; baixar(new Blob([svgDe(o)], { type: "image/svg+xml" }), nomeSaida("svg", o.m)); toast(`SVG baixado (${o.V.nos.toLocaleString("pt-BR")} nós)`); $("st").textContent = ""; });
   $("bPdf").addEventListener("click", async () => { if (!C.R) return; $("st").textContent = "vetorizando…"; await espera(); const o = gerarVetor(); if (!o) return; baixar(pdfDe(o), nomeSaida("pdf", o.m)); toast(o.t.wMm ? "PDF vetorial baixado" : "PDF vetorial baixado com 100 mm de largura (preencha a medida para mudar)"); $("st").textContent = ""; });
+  function gerarFotolito(modo) {
+    const t = tamanho(); if (!t.wMm) return { erro: "Preencha a largura (ou altura) em mm para o fotolito sair no tamanho certo." };
+    const o = gerarVetor(modo); if (!o) return { erro: "Não sobrou nada para o fotolito." };
+    const nomes = o.V.camadas.map(c => M.nomeCor(c.cor));
+    const blob = M.pdfFotolito(o.V, t.wMm, { espacoMm: +$("espMm").value || 0, cruz: $("cruzReg").checked, nomes, titulo: `${S.nome} - fotolito ${fmt(t.wMm)} x ${fmt(t.hMm)} mm - ${o.V.camadas.length} cliche${o.V.camadas.length > 1 ? "s" : ""}` });
+    return { blob, n: o.V.camadas.length };
+  }
+  $("bFoto").addEventListener("click", async () => {
+    if (!C.R) return; $("st").textContent = "montando fotolito…"; await espera();
+    const r = gerarFotolito(); $("st").textContent = "";
+    if (r.erro) { toast(r.erro); $("wMm").focus(); return; }
+    baixar(r.blob, `${S.nome} - fotolito.pdf`); toast(r.n > 1 ? `Fotolito com ${r.n} clichês baixado` : "Fotolito baixado");
+  });
   $("bCopiar").addEventListener("click", async () => { if (!C.R) return; const b = await gerarPng(); try { await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]); toast("Copiada! Cole no gerador com Ctrl+V"); } catch (e) { toast("O navegador não deixou copiar; use PNG"); } });
 
   /* ---------------- lote ---------------- */
@@ -280,11 +294,12 @@
     });
     $("bLoteZip").disabled = !L.itens.some(i => i.saidas.length);
   }
-  function formatos() { return { png: $("lotePng").checked, svg: $("loteSvg").checked, pdf: $("lotePdf").checked }; }
+  function formatos() { return { png: $("lotePng").checked, svg: $("loteSvg").checked, pdf: $("lotePdf").checked, foto: $("loteFoto").checked }; }
   async function saidasDoEditor(modo, nome) {
     const fm = formatos(), out = [];
     if (fm.png) { const b = await gerarPng(modo); if (b) out.push({ nome: nome + ".png", blob: b }); }
     if (fm.svg || fm.pdf) { const o = gerarVetor(modo); if (o) { if (fm.svg) out.push({ nome: nome + ".svg", blob: new Blob([svgDe(o)], { type: "image/svg+xml" }) }); if (fm.pdf) out.push({ nome: nome + ".pdf", blob: pdfDe(o) }); } }
+    if (fm.foto) { const r = gerarFotolito(modo); if (r.blob) out.push({ nome: nome + " - fotolito.pdf", blob: r.blob }); }
     return out;
   }
   $("bLoteRodar").addEventListener("click", async () => {
@@ -324,6 +339,75 @@
     for (const it of L.itens) for (const s of it.saidas) { let n = s.nome, k = 2; while (usados.has(n)) n = s.nome.replace(/(\.[^.]+)$/, ` (${k++})$1`); usados.add(n); arqs.push({ nome: n, blob: s.blob }); }
     baixar(await M.zip(arqs), `logos preparadas ${new Date().toLocaleDateString("pt-BR").replace(/\//g, "-")}.zip`);
   });
+
+  /* ---------------- IA paga (Recraft / Vectorizer.AI) ---------------- */
+  const mesAtual = () => new Date().toISOString().slice(0, 7);
+  function gasto(add) {
+    let g = {}; try { g = JSON.parse(localStorage.getItem("twistIAgasto") || "{}"); } catch (e) {}
+    if (g.mes !== mesAtual()) g = { mes: mesAtual(), usd: 0, vz: 0, n: 0 };
+    if (add) { g.usd += add.usd || 0; g.vz += add.vz || 0; g.n++; try { localStorage.setItem("twistIAgasto", JSON.stringify(g)); } catch (e) {} }
+    $("iaGasto").textContent = `· este mês neste computador: US$ ${g.usd.toFixed(2).replace(".", ",")} na Recraft` + (g.vz ? ` e ${g.vz} crédito${g.vz > 1 ? "s" : ""} no Vectorizer` : "");
+  }
+  gasto();
+  $("iaForca").addEventListener("input", () => $("oIaForca").textContent = (+$("iaForca").value).toFixed(2).replace(".", ","));
+  function dataUrl(canvas, fundoBranco) {
+    let c = canvas;
+    if (fundoBranco) { c = M.novoCanvas(canvas.width, canvas.height); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, 0, 0); }
+    let u = c.toDataURL("image/png");
+    if (u.length > 6000000) { const k = Math.sqrt(5500000 / u.length), r = M.novoCanvas(Math.round(c.width * k), Math.round(c.height * k)); r.getContext("2d").drawImage(c, 0, 0, r.width, r.height); u = r.toDataURL("image/png"); }
+    return u;
+  }
+  async function postar(url, corpo) {
+    let r; try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }); }
+    catch (e) { throw new Error("sem conexão com o site"); }
+    if (r.status === 404) throw new Error("a função " + url + " ainda não está no site (suba a pasta api/)");
+    const tipo = r.headers.get("content-type") || "";
+    if (!r.ok) { let m = "erro " + r.status; try { m = (await r.json()).erro || m; } catch (e) {} throw new Error(m); }
+    return tipo.includes("json") ? r.json() : { svg: await r.text() };
+  }
+  const ocupado = (b, txt) => { b.dataset.t = b.dataset.t || b.textContent; b.disabled = !!txt; b.textContent = txt || b.dataset.t; };
+  const carregarImg = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => { const c = M.novoCanvas(i.naturalWidth, i.naturalHeight); c.getContext("2d").drawImage(i, 0, 0); ok(c); }; i.onerror = () => erro(new Error("imagem inválida")); i.src = src; });
+  $("bIaAchatar").addEventListener("click", async () => {
+    if (!S.orig) { pedirArquivo(); return; }
+    const b = $("bIaAchatar"); ocupado(b, "IA trabalhando… (até 1 min)");
+    try {
+      preparar();
+      let src = C.fonte; if (Math.min(src.width, src.height) < 256) { const k = 256 / Math.min(src.width, src.height), r = M.novoCanvas(Math.round(src.width * k), Math.round(src.height * k)), g = r.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, r.width, r.height); src = r; }
+      const o = await postar("api/recraft", { acao: "achatar", imagem: dataUrl(src, true), cor: $("iaCor").value, forca: +$("iaForca").value });
+      gasto({ usd: o.custo || 0.04 });
+      const nova = await carregarImg(o.imagem);
+      if (!S.origCliente) S.origCliente = S.orig;
+      S.orig = nova; S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null; S.ferr = null;
+      if ($("iaCor").value === "preta" && S.modo === "fundo") S.modo = "preta";
+      Object.keys(C).forEach(k => C[k] = null);
+      $("bVoltarCliente").hidden = false; $("iaNota").hidden = false;
+      $("iaNota").textContent = "A IA redesenhou a logo. Confira letra por letra com a logo do cliente antes de usar: ela pode mudar fonte ou trocar letra. Se não ficar boa, mexa na Força e tente de novo, ou volte para a logo do cliente.";
+      syncControles(); await autoPreparar(false); toast("Pronto! Confira as letras.");
+    } catch (e) { toast("IA: " + e.message); }
+    ocupado(b);
+  });
+  $("bVoltarCliente").addEventListener("click", () => {
+    if (!S.origCliente) return; S.orig = S.origCliente; S.origCliente = null; S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null;
+    Object.keys(C).forEach(k => C[k] = null); $("bVoltarCliente").hidden = true; $("iaNota").hidden = true; syncControles(); autoPreparar(false);
+  });
+  async function vetorExterno(qual) {
+    if (!C.R) { toast("Suba uma logo primeiro"); return; }
+    const b = $(qual === "recraft" ? "bIaRecraftVet" : "bIaVectorizer"); ocupado(b, "vetorizando…");
+    try {
+      const modo = S.modo === "fundo" ? "colorida" : S.modo, R = renderExport(2000, modo);
+      const img = dataUrl(R.canvas, false);
+      const o = qual === "recraft" ? await postar("api/recraft", { acao: "vetorizar", imagem: img }) : await postar("api/vetorizar", { imagem: img });
+      if (!o.svg || !/<svg/i.test(o.svg)) throw new Error("não voltou um SVG");
+      gasto(qual === "recraft" ? { usd: o.custo || 0.011 } : { vz: 1 });
+      baixar(new Blob([o.svg], { type: "image/svg+xml" }), `${S.nome} - vetor ${qual === "recraft" ? "recraft" : "vectorizer"}.svg`);
+      const u = URL.createObjectURL(new Blob([o.svg], { type: "image/svg+xml" })), im = $("vetImg"); im.src = u; im.hidden = false; $("depois").hidden = true;
+      $("capB").textContent = "Vetor da " + (qual === "recraft" ? "Recraft" : "Vectorizer.AI") + " (baixado)";
+      toast("SVG baixado");
+    } catch (e) { toast((qual === "recraft" ? "Recraft: " : "Vectorizer: ") + e.message); }
+    ocupado(b);
+  }
+  $("bIaRecraftVet").addEventListener("click", () => vetorExterno("recraft"));
+  $("bIaVectorizer").addEventListener("click", () => vetorExterno("vectorizer"));
 
   syncControles(); notaTamanho();
   window.LogoAI = { S, C, atualizar, abrir }; // para testes

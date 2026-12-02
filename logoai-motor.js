@@ -469,6 +469,55 @@
     return new Blob(partes, { type: "application/pdf" });
   };
 
+  /* ---------------- fotolito de serigrafia: um clichê preto por cor ---------------- */
+  // Cada cor da logo vira um clichê 100% preto, no tamanho real, todos no mesmo PDF, um ao lado do outro
+  // com um espaço entre eles. Todos usam o mesmo quadro (o da logo inteira), então cada parte fica na posição
+  // certa dentro do seu clichê e as cruzes de registro caem no mesmo lugar em todos.
+  M.pdfFotolito = function (V, wMm, opts) {
+    opts = opts || {};
+    const pt = 72 / 25.4, n = V.camadas.length, gap = (opts.espacoMm == null ? 10 : opts.espacoMm) * pt;
+    const cruz = opts.cruz !== false && n > 1;
+    const fw = wMm * pt, k = fw / V.W, fh = V.H * k;
+    const off = 5 * pt, tam = 2.5 * pt;                 // cruz a 5 mm do quadro, braço de 2,5 mm
+    const mx = 12 * pt, myTop = 18 * pt, myBot = 20 * pt;
+    const PW = mx * 2 + n * fw + (n - 1) * gap, PH = myTop + myBot + fh;
+    const f = v => v.toFixed(3), sem = t => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[()\\]/g, "");
+    let c = "0 g 0 G 0.3 w\n";
+    const texto = (x, y, t, sz) => { c += `BT /F1 ${sz || 7} Tf ${f(x)} ${f(y)} Td (${sem(t)}) Tj ET\n`; };
+    const marca = (x, y) => {
+      const r = tam * 0.55, q = r * 0.5523;
+      c += `${f(x - tam)} ${f(y)} m ${f(x + tam)} ${f(y)} l S\n${f(x)} ${f(y - tam)} m ${f(x)} ${f(y + tam)} l S\n`;
+      c += `${f(x + r)} ${f(y)} m ${f(x + r)} ${f(y + q)} ${f(x + q)} ${f(y + r)} ${f(x)} ${f(y + r)} c ${f(x - q)} ${f(y + r)} ${f(x - r)} ${f(y + q)} ${f(x - r)} ${f(y)} c ${f(x - r)} ${f(y - q)} ${f(x - q)} ${f(y - r)} ${f(x)} ${f(y - r)} c ${f(x + q)} ${f(y - r)} ${f(x + r)} ${f(y - q)} ${f(x + r)} ${f(y)} c S\n`;
+    };
+    if (opts.titulo) texto(mx, PH - 9 * pt, opts.titulo, 8);
+    const topo = PH - myTop;
+    V.camadas.forEach((cm, i) => {
+      const ox = mx + i * (fw + gap), X = x => f(ox + x * k), Y = y => f(topo - y * k);
+      for (const pa of cm.partes) { c += `${X(pa.ini[0])} ${Y(pa.ini[1])} m\n`; for (const sg of pa.seg) c += sg[0] === "L" ? `${X(sg[1][0])} ${Y(sg[1][1])} l\n` : `${X(sg[1][0])} ${Y(sg[1][1])} ${X(sg[2][0])} ${Y(sg[2][1])} ${X(sg[3][0])} ${Y(sg[3][1])} c\n`; c += "h\n"; }
+      c += "f*\n";
+      if (cruz) { marca(ox + fw / 2, topo + off); marca(ox + fw / 2, topo - fh - off); }
+    });
+    const enc = new TextEncoder(), body = enc.encode(c);
+    const objs = [`<< /Type /Catalog /Pages 2 0 R >>`, `<< /Type /Pages /Kids [3 0 R] /Count 1 >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(PW)} ${f(PH)}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`];
+    const partes = []; let tamB = 0; const offs = [];
+    const add = x => { const b = typeof x === "string" ? enc.encode(x) : x; partes.push(b); tamB += b.length; };
+    add("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+    objs.forEach((o, i) => { offs.push(tamB); add(`${i + 1} 0 obj\n${o}\nendobj\n`); });
+    offs.push(tamB); add(`4 0 obj\n<< /Length ${body.length} >>\nstream\n`); add(body); add(`\nendstream\nendobj\n`);
+    offs.push(tamB); add(`5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n`);
+    const xref = tamB; let x = `xref\n0 6\n0000000000 65535 f \n`; offs.forEach(o => x += String(o).padStart(10, "0") + " 00000 n \n");
+    add(x + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    return new Blob(partes, { type: "application/pdf" });
+  };
+  // nome aproximado da cor, para o rótulo do clichê
+  M.nomeCor = function (h) {
+    const c = rgbDe(h), l = lum(c), cr = croma(c), hu = matiz(c);
+    if (cr < 30) return l < 60 ? "preto" : l > 215 ? "branco" : "cinza";
+    for (const [lim, nm] of [[15, "vermelho"], [40, "laranja"], [65, "amarelo"], [165, "verde"], [200, "ciano"], [255, "azul"], [290, "roxo"], [335, "rosa"], [360, "vermelho"]]) if (hu < lim) return nm;
+    return "cor";
+  };
+
   /* ---------------- PNG com DPI e margem ---------------- */
   const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc32 = (u8, c = 0xFFFFFFFF) => { for (let i = 0; i < u8.length; i++) c = crcT[(c ^ u8[i]) & 255] ^ (c >>> 8); return c; };
