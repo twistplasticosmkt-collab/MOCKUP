@@ -112,6 +112,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
       <option value="turbo">Muito rápida · 1,5 s por volta</option>
     </select>
     <label class="chk" style="margin:0 4px"><input type="checkbox" id="comTampa" checked> Com tampa</label>
+    <button class="btn" id="labelTopo" title="Arquivo no formato do label do copo cônico">Baixar label</button>
     <button class="btn" id="gif360">Baixar GIF</button>
     <button class="btn pri" id="mp4360" title="Vídeo MP4 que gira sozinho no WhatsApp">Baixar MP4</button>
 </div>
@@ -653,7 +654,7 @@ function labelCanvas(D,guias){
 }
 async function baixarLabel(guias){
   if(!elems().length)return toast("Suba a arte primeiro");
-  const b=$(guias?"labelG":"labelB"),t=b.textContent;b.disabled=true;b.textContent="Montando o label…";await new Promise(r=>setTimeout(r,30));
+  const b=$(guias?"labelG":(state.mode==="gab"?"labelB":"labelTopo")),t=b.textContent;b.disabled=true;b.textContent="Montando o label…";await new Promise(r=>setTimeout(r,30));
   try{const c=labelCanvas(300/25.4,guias);
     c.toBlob(bl=>{const url=URL.createObjectURL(bl),dt=new Date().toLocaleDateString("pt-BR").replace(/\//g,"-");
       mostrarModal(url,`Label shakeira ${guias?"com guias ":""}${dt}.png`,`Label do copo cônico · 266,6 × 168,9 mm · 300 dpi${guias?" · com guias para conferir":""}`,"Baixar label");},"image/png");}
@@ -661,6 +662,7 @@ async function baixarLabel(guias){
   finally{b.disabled=false;b.textContent=t;}
 }
 $("labelB").addEventListener("click",()=>baixarLabel(false));
+$("labelTopo").addEventListener("click",()=>{if(!img)return toast("Suba a arte primeiro");baixarLabel(false);});
 $("labelG").addEventListener("click",()=>baixarLabel(true));
 
 $("gabBaixar").addEventListener("click",()=>{
