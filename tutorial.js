@@ -28,9 +28,9 @@
       { s: "#bLote", t: "Lote", x: "Várias logos de uma vez: processa todas, mostra o que precisa conferir e baixa tudo num ZIP com os nomes originais." }
     ],
     clean: [
-      { t: "Linha Clean", x: "Aqui é só subir a logo: ela entra sozinha, sempre preta, em todas as marcações (rodos e telas de mictório, 45 × 12 mm) e o PDF sai com as 2 páginas do espelho." },
+      { t: "Linha Clean", x: "Aqui é só subir a logo (pode ser foto do cartão de visita ou da fachada): ela é tratada, fica preta e entra sozinha em todas as marcações de 45 × 12 mm. Se algum texto ficar menor que 1,5 mm, o sistema monta outras opções com a fonte padrão." },
       { s: "#cliente", t: "Cliente", x: "O nome sai na página e no nome do PDF." },
-      { s: "#drop", t: "Logo", x: "Arraste, clique para escolher ou cole com Ctrl+V. Fundo branco sai sozinho." },
+      { s: "#drop", t: "Logo", x: "Arraste, clique para escolher ou cole com Ctrl+V. Em cartão ou fachada, arraste um retângulo em volta da logo e clique em Usar só esta área." },
       { s: "#tam", t: "Tamanho", x: "100% ocupa o máximo da marcação. A medida real em mm aparece logo abaixo." },
       { s: "#gerar", t: "Baixar PDF", x: "Gera o espelho \"Espelho layout clean cliente data\"." }
     ],
