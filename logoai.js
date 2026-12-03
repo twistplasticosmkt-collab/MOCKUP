@@ -2,7 +2,8 @@
 (function () {
   "use strict";
   const M = window.LogoMotor, $ = id => document.getElementById(id);
-  const ROTULO = { preta: "preta 2D", colorida: "colorida 2D", fundo: "sem fundo", serigrafia: "serigrafia" };
+  const ROTULO = { preta: "preta 2D", colorida: "colorida 2D", fundo: "sem fundo", serigrafia: "serigrafia", clean: "logo clean" };
+  const LC = window.LogoClean;
   let tt; const toast = m => { const e = $("toast"); e.textContent = m; e.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("on"), 2600); };
   const espera = () => new Promise(r => setTimeout(r, 0));
 
@@ -17,6 +18,7 @@
     try {
       const c = await M.lerArquivo(f);
       S.origCliente = null; $("bVoltarCliente").hidden = true; $("iaNota").hidden = true;
+      $("cNome").value = ""; $("cTel").value = ""; C.lido = null; $("lerC").textContent = ""; C.cleanLido = false; C.clean = null;
       S.orig = c; S.nome = (f.name || "logo").replace(/\.[^.]+$/, "") || "logo";
       S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null; S.hist = []; S.cfg = Object.assign(PADRAO(), { corUnica: S.cfg.corUnica }); S.ferr = null;
       Object.keys(C).forEach(k => C[k] = null);
@@ -63,7 +65,7 @@
     [...$("modos").children].forEach(b => { b.classList.toggle("on", b.dataset.m === S.modo); b.classList.toggle("ferr", !!b.dataset.f && b.dataset.f === S.ferr); });
     const cu = S.cfg.corUnica; [...$("corUnicaSeg").children].forEach(b => b.classList.toggle("on", b.dataset.c === cu || (b.dataset.c === "outra" && cu !== "#000000" && cu !== "#ffffff")));
     $("corUnica").hidden = cu === "#000000" || cu === "#ffffff"; if (!$("corUnica").hidden) $("corUnica").value = cu;
-    $("secPreta").hidden = S.modo !== "preta"; $("secSeri").hidden = S.modo !== "serigrafia"; $("secExtrair").hidden = S.ferr !== "extrair";
+    $("secPreta").hidden = S.modo !== "preta"; $("secSeri").hidden = S.modo !== "serigrafia"; $("secExtrair").hidden = S.ferr !== "extrair"; $("secClean").hidden = S.modo !== "clean";
     $("secCores").hidden = S.modo === "fundo"; $("secAcab").hidden = S.modo === "fundo";
     $("visA").classList.toggle("extrair", S.ferr === "extrair");
   }
@@ -113,7 +115,7 @@
     if (C.AK !== ak) { C.A = M.analisar(C.fonte, { tol: S.cfg.tol, miolo: S.cfg.miolo, k: S.cfg.k }); C.AK = ak; }
     C.pal = paleta();
   }
-  const cfgRender = (ladoPx, modo) => Object.assign({}, S.cfg, { modo: modo || S.modo, ladoPx, larguraMm: larguraConteudoMm() || 80 });
+  const cfgRender = (ladoPx, modo) => { const m = modo || S.modo; return Object.assign({}, S.cfg, { modo: m === "clean" ? "preta" : m, corUnica: m === "clean" ? "#000000" : S.cfg.corUnica, ladoPx, larguraMm: larguraConteudoMm() || 80 }); };
   function atualizar() {
     if (!S.orig) return;
     const t0 = performance.now();
@@ -128,9 +130,10 @@
       for (let p = 0; p < C.R.finos.length; p++) { const v = C.R.finos[p]; if (!v) continue; const o = p * 4; im.data[o] = v === 1 ? 230 : 255; im.data[o + 1] = v === 1 ? 20 : 150; im.data[o + 2] = v === 1 ? 40 : 0; im.data[o + 3] = 200; }
       og.putImageData(im, 0, 0); g.drawImage(ov, 0, 0, dv.width, dv.height);
     }
+    if (S.modo === "clean") montarClean();
     // vetor
     $("vetImg").hidden = S.ferr !== "vetor"; dv.hidden = S.ferr === "vetor";
-    let cap = "Resultado · " + ROTULO[S.modo];
+    let cap = "Resultado · " + ROTULO[S.modo] + (S.modo === "clean" && C.clean ? " · " + C.clean.versoes[C.clean.sel].nome : "");
     if (S.ferr === "vetor" && C.R.vetorizavel) {
       const V = M.vetorizar(M.renderizar(C.A, C.pal, cfgRender(2400)));
       const svg = M.svg(V); const u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
@@ -244,9 +247,28 @@
   }
   function baixar(blob, nome) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   const nomeSaida = (ext, modo) => `${S.nome} - ${ROTULO[modo || S.modo]}.${ext}`;
-  async function gerarPng(modo) { const t = tamanho(), R = renderExport(t.ladoPx, modo); if (!R) return null; return M.pngComDpi(M.comMargem(R.canvas, t.mgPx), t.dpi); }
+  async function gerarPng(modo) {
+    const t = tamanho();
+    if ((modo || S.modo) === "clean" && C.clean) { // no tamanho real da área, na resolução escolhida
+      const v = C.clean.versoes[C.clean.sel].c, a = C.clean.area, dpi = +$("dpi").value || 300, wMm = Math.min(a.w, a.h * v.width / v.height);
+      const px = Math.max(v.width, Math.round(wMm / 25.4 * dpi)), k = px / v.width, c = M.novoCanvas(px, v.height * k), g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(v, 0, 0, c.width, c.height);
+      const fator = px / (wMm / 25.4 * dpi), mg = Math.round((+$("mgMm").value || 0) / 25.4 * dpi * fator);
+      return M.pngComDpi(M.comMargem(c, mg), Math.round(dpi * fator));
+    }
+    const R = renderExport(t.ladoPx, modo); if (!R) return null; return M.pngComDpi(M.comMargem(R.canvas, t.mgPx), t.dpi);
+  }
+  function vetorDeCanvas(cv) { // vetoriza uma imagem preta (opção da logo clean)
+    const W = cv.width, H = cv.height, d = cv.getContext("2d").getImageData(0, 0, W, H).data, alfa = new Uint8Array(W * H);
+    for (let p = 0; p < W * H; p++) alfa[p] = d[p * 4 + 3];
+    return M.vetorizar({ OW: W, OH: H, alfa, qual: new Uint8Array(W * H), cores: ["#000000"] });
+  }
   function gerarVetor(modo) {
     let m = modo || S.modo; if (m === "fundo") m = "colorida";
+    if (m === "clean" && C.clean) {
+      const v = C.clean.versoes[C.clean.sel].c, a = C.clean.area, w = Math.min(a.w, a.h * v.width / v.height);
+      const big = M.novoCanvas(v.width * 2, v.height * 2), g = big.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(v, 0, 0, big.width, big.height);
+      return { V: vetorDeCanvas(big), t: Object.assign({}, tamanho(), { wMm: w, hMm: w * v.height / v.width }), m };
+    }
     const t = tamanho(), R = renderExport(Math.min(Math.max(t.ladoPx, 2400), 4000), m); if (!R) return null;
     return { V: M.vetorizar(R), t, m };
   }
@@ -267,6 +289,17 @@
     const r = gerarFotolito(); $("st").textContent = "";
     if (r.erro) { toast(r.erro); $("wMm").focus(); return; }
     baixar(r.blob, `${S.nome} - fotolito.pdf`); toast(r.n > 1 ? `Fotolito com ${r.n} clichês baixado` : "Fotolito baixado");
+  });
+  // manda a logo pronta para o gerador de layout (lá dá para baixar e vetorizar de novo pela própria logo)
+  $("bGerador").addEventListener("click", async () => {
+    if (!C.R) { toast("Suba uma logo primeiro"); return; }
+    let cv;
+    if (S.modo === "clean" && C.clean) cv = C.clean.versoes[C.clean.sel].c;
+    else { const R = renderExport(2000); if (!R) return; cv = R.canvas; }
+    const tenta = lado => { const k = Math.min(1, lado / Math.max(cv.width, cv.height)), c = M.novoCanvas(cv.width * k, cv.height * k), g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(cv, 0, 0, c.width, c.height);
+      localStorage.setItem("twistLogoParaGerador", JSON.stringify({ quando: Date.now(), png: c.toDataURL("image/png"), nome: S.nome + " (" + ROTULO[S.modo] + ")", slot: +$("slotGer").value, cliente: S.clienteClean || "" })); };
+    try { tenta(2000); } catch (e) { try { tenta(1200); } catch (e2) { toast("Logo grande demais para passar para o gerador; baixe o PNG"); return; } }
+    location.href = "index.html";
   });
   $("bCopiar").addEventListener("click", async () => { if (!C.R) return; const b = await gerarPng(); try { await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]); toast("Copiada! Cole no gerador com Ctrl+V"); } catch (e) { toast("O navegador não deixou copiar; use PNG"); } });
 
@@ -289,6 +322,7 @@
       const tx = document.createElement("div"); const b = document.createElement("b"); b.textContent = it.f.name || it.nome; const sp = document.createElement("span"); sp.textContent = it.status; sp.className = it.classe; tx.append(b, sp);
       const ac = document.createElement("div"); ac.className = "row";
       if (it.saidas.length) { const bv = document.createElement("button"); bv.className = "btn mini"; bv.textContent = "Revisar"; bv.addEventListener("click", () => revisar(i)); ac.append(bv); }
+      if (it.feito && !it.ia) { const bi = document.createElement("button"); bi.className = "btn mini"; bi.textContent = "✨ IA"; bi.title = "Tratar esta logo com a IA da Recraft (~US$ 0,04)"; bi.addEventListener("click", () => iaNoItem(i)); ac.append(bi); }
       const bx = document.createElement("button"); bx.className = "btn mini"; bx.textContent = "✕"; bx.title = "Tirar do lote"; bx.addEventListener("click", () => { L.itens.splice(i, 1); loteDesenhar(); }); ac.append(bx);
       r.append(th, tx, ac); el.append(r);
     });
@@ -302,30 +336,57 @@
     if (fm.foto) { const r = gerarFotolito(modo); if (r.blob) out.push({ nome: nome + " - fotolito.pdf", blob: r.blob }); }
     return out;
   }
-  $("bLoteRodar").addEventListener("click", async () => {
+  // logo "difícil" = vale mandar para a IA: fundo de foto, sombra/brilho, degradê ou muitas cores misturadas
+  function dificil() {
+    const inf = C.A.info, pal = C.pal;
+    const motivos = [];
+    if (/foto|textura/.test(inf.fundo || "")) motivos.push("fundo de foto");
+    if (pal.some(p => p.fora && p.motivo === "sombra?")) motivos.push("sombra ou brilho");
+    if (pal.some(p => p.motivo === "degradê")) motivos.push("degradê");
+    if (pal.filter(p => !p.fora).length >= 5) motivos.push("muitas cores");
+    return motivos;
+  }
+  async function processarItem(it, modo, iaModo) { // iaModo: "nao" | "auto" | "forcar"
+    const corU = S.cfg.corUnica;
+    S.orig = await M.lerArquivo(it.f); S.origCliente = null; S.ed = { giro: 0, apagar: [], corte: null }; S.cfg = Object.assign(PADRAO(), { corUnica: corU }); S.palEd = null; S.modo = modo;
+    Object.keys(C).forEach(k => C[k] = null); C.vistaK = "x"; preparar();
+    const mot = dificil(); it.ia = null;
+    if (iaModo === "forcar" || (iaModo === "auto" && mot.length)) {
+      it.status = "IA tratando" + (mot.length ? " (" + mot.join(", ") + ")" : "") + "…"; loteDesenhar(); await espera();
+      const nova = await achatarComIA(C.fonte, modo === "colorida" ? "cores" : "preta");
+      it.ia = nova; S.origCliente = S.orig; S.orig = nova;
+      Object.keys(C).forEach(k => C[k] = null); C.vistaK = "x"; preparar();
+    }
+    C.R = M.renderizar(C.A, C.pal, cfgRender(600, modo));
+    if (!C.R) throw new Error("não sobrou nada depois de tirar o fundo");
+    it.saidas = await saidasDoEditor(modo, it.nome); it.feito = true; it.modo = modo;
+    const th = M.novoCanvas(C.R.OW, C.R.OH); th.getContext("2d").drawImage(C.R.canvas, 0, 0); it.thumb = th;
+    if (it.ia) { it.status = "tratada com IA · confira as letras"; it.classe = "av"; return; }
+    const av = C.A.info.avisos.map(a => a.split(":")[0].toLowerCase()).concat(mot.length ? ["pode precisar de IA: " + mot.join(", ")] : []);
+    it.status = av.length ? "pronto · conferir: " + av.join("; ") : "pronto"; it.classe = av.length ? "av" : "ok";
+  }
+  async function rodarLote(lista, iaModo) {
     const modo = $("loteModo").value; $("bLoteRodar").disabled = true; S.emLote = true;
     // o lote usa o mesmo caminho do editor, um de cada vez, sem mexer no que está aberto
-    const guarda = { S: JSON.stringify({ ed: S.ed, modo: S.modo, cfg: S.cfg, palEd: S.palEd }), orig: S.orig, nome: S.nome, C: Object.assign({}, C) };
-    for (const it of L.itens) {
-      if (it.feito) continue;
+    const guarda = { S: JSON.stringify({ ed: S.ed, modo: S.modo, cfg: S.cfg, palEd: S.palEd }), orig: S.orig, origCliente: S.origCliente, nome: S.nome, C: Object.assign({}, C) };
+    for (const it of lista) {
       it.status = "processando…"; it.classe = ""; loteDesenhar(); await espera();
-      try {
-        S.orig = await M.lerArquivo(it.f); S.ed = { giro: 0, apagar: [], corte: null }; S.cfg = Object.assign(PADRAO(), { corUnica: guarda.S ? JSON.parse(guarda.S).cfg.corUnica : "#000000" }); S.palEd = null; S.modo = modo;
-        Object.keys(C).forEach(k => C[k] = null); C.vistaK = "x"; preparar(); C.R = M.renderizar(C.A, C.pal, cfgRender(600, modo));
-        if (!C.R) throw new Error("não sobrou nada depois de tirar o fundo");
-        it.saidas = await saidasDoEditor(modo, it.nome); it.feito = true; it.modo = modo;
-        const th = M.novoCanvas(C.R.OW, C.R.OH); th.getContext("2d").drawImage(C.R.canvas, 0, 0); it.thumb = th;
-        const av = C.A.info.avisos.concat(C.pal.some(p => p.fora && p.motivo === "sombra?") ? ["sombra apagada"] : []);
-        it.status = av.length ? "pronto · conferir: " + av.map(a => a.split(":")[0].toLowerCase()).join("; ") : "pronto"; it.classe = av.length ? "av" : "ok";
-      } catch (e) { it.status = "erro: " + e.message; it.classe = "erro"; }
+      try { await processarItem(it, modo, iaModo); }
+      catch (e) { it.status = "erro: " + e.message; it.classe = "erro"; }
       loteDesenhar(); await espera();
     }
-    // volta o editor como estava
-    S.orig = guarda.orig; S.nome = guarda.nome; const g = JSON.parse(guarda.S); Object.assign(S, { ed: g.ed, modo: g.modo, cfg: g.cfg, palEd: g.palEd }); Object.assign(C, guarda.C);
-    S.emLote = false; $("bLoteRodar").disabled = false; toast("Lote processado");
+    S.orig = guarda.orig; S.origCliente = guarda.origCliente; S.nome = guarda.nome; const g = JSON.parse(guarda.S); Object.assign(S, { ed: g.ed, modo: g.modo, cfg: g.cfg, palEd: g.palEd }); Object.assign(C, guarda.C);
+    S.emLote = false; $("bLoteRodar").disabled = false;
+  }
+  $("bLoteRodar").addEventListener("click", async () => {
+    await rodarLote(L.itens.filter(i => !i.feito), $("loteIA").checked ? "auto" : "nao");
+    const nIA = L.itens.filter(i => i.ia).length; toast("Lote processado" + (nIA ? ` · ${nIA} com IA` : ""));
   });
+  async function iaNoItem(i) { const it = L.itens[i]; await rodarLote([it], "forcar"); }
   async function revisar(i) {
-    const it = L.itens[i]; await abrir(it.f); S.loteIdx = i; S.modo = it.modo || $("loteModo").value; syncControles(); atualizar(); registrar();
+    const it = L.itens[i]; await abrir(it.f); S.loteIdx = i; S.modo = it.modo || $("loteModo").value;
+    if (it.ia) { S.origCliente = S.orig; S.orig = it.ia; Object.keys(C).forEach(k => C[k] = null); $("bVoltarCliente").hidden = false; $("iaNota").hidden = false; $("iaNota").textContent = "Esta logo foi redesenhada pela IA no lote. Confira as letras com a logo do cliente."; }
+    syncControles(); atualizar(); registrar();
     $("bLote").textContent = "Salvar no lote"; $("bLote").classList.add("pri");
   }
   async function salvarNoLote() {
@@ -340,13 +401,117 @@
     baixar(await M.zip(arqs), `logos preparadas ${new Date().toLocaleDateString("pt-BR").replace(/\//g, "-")}.zip`);
   });
 
-  /* ---------------- IA paga (Recraft / Vectorizer.AI) ---------------- */
+  /* ---------------- LOGO CLEAN: padrão 35 × 12 mm, letra mínima de 1,5 mm, espaço entre letras e pares que confundem, propostas na fonte padrão ---------------- */
+  // área do produto (documentação: não assumir que todos os produtos têm a mesma área)
+  (function () { const sel = $("cArea"); LC.AREAS.forEach(a => { const o = document.createElement("option"); o.value = a.id; o.textContent = a.w ? `${a.nome} · ${String(a.w).replace(".", ",")} × ${String(a.h).replace(".", ",")} mm` : a.nome + " (informar a área)"; sel.append(o); }); })();
+  function areaClean() {
+    const id = $("cArea").value, a = LC.AREAS.find(x => x.id === id);
+    if (id === "outro") { const w = +$("cW").value, h = +$("cH").value; return w > 0 && h > 0 ? { id, nome: "Outro produto", w, h } : null; }
+    return a;
+  }
+  $("cArea").addEventListener("change", () => { $("cOutro").hidden = $("cArea").value !== "outro"; C.clean = null; if (S.modo === "clean") montarClean(); });
+  for (const id of ["cW", "cH"]) $(id).addEventListener("input", () => { clearTimeout(tmrC); tmrC = setTimeout(() => { C.clean = null; if (S.modo === "clean") montarClean(); }, 350); });
+  function montarClean() {
+    const area = areaClean(), av = $("cAviso");
+    $("bEnviarClean").hidden = !area || area.id !== "rodos"; $("cEnvNota").hidden = !area || area.id === "rodos";
+    if (!area) { av.className = "aviso mal"; av.textContent = "Qual é a largura e a altura máximas da área de impressão? Preencha para o sistema medir a logo no tamanho real."; $("cOpcoes").innerHTML = ""; $("cCheck").innerHTML = ""; return; }
+    // 1º passo: logo preta; 2º: mede traço fino na largura real que ela vai ter na área
+    const pre = M.renderizar(C.A, C.pal, cfgRender(1600)); if (!pre) return;
+    const larg = Math.min(area.w, area.h * pre.OW / pre.OH);
+    const R = M.renderizar(C.A, C.pal, Object.assign(cfgRender(1600), { modo: "serigrafia", larguraMm: larg, minMm: S.cfg.minMm || 0.4, engrossar: false }));
+    const base = LC.aparar(R.canvas); if (!base) return;
+    const ant = C.clean, mmPx = c => LC.mmPorPx(c, 1, area);
+    const r = LC.opcoes(base, { mmPx, area, nome: $("cNome").value, tipo: $("cTipo").value, contato: $("cTel").value });
+    r.finos = (R.nFinos || 0) / (R.OW * R.OH); r.area = area; r.base = base;
+    r.versoes.forEach(v => { const a = ant && ant.versoes.find(o => o.id === v.id && o.mexido); v.incluir = a ? a.incluir : !!v.recomendada; if (a) v.mexido = true; });
+    const selAnt = ant ? ant.versoes[ant.sel] : null, i = selAnt ? r.versoes.findIndex(v => v.id === selAnt.id) : -1;
+    r.sel = i >= 0 && ant.escolhida ? i : Math.max(0, r.versoes.indexOf(r.recomendada)); r.escolhida = !!(ant && ant.escolhida && i >= 0);
+    C.clean = r;
+    const am = `${String(area.w).replace(".", ",")} × ${String(area.h).replace(".", ",")} mm`;
+    if (!r.temTexto) { av.className = "aviso ok"; av.textContent = `Não encontrei texto na logo. Área: ${am}.`; }
+    else if (r.precisa) { av.className = "aviso mal"; av.innerHTML = `No tamanho real (${am}) a menor letra fica com <b>${LC.fmm(r.menor.mm)} mm</b>, abaixo de ${LC.fmm(LC.LETRA_MIN)} mm: não abre na serigrafia. Seguindo a regra Twist Clean, o sistema <b>retira</b> o texto secundário ou <b>aumenta</b> o nome. Veja as opções.`; }
+    else { av.className = "aviso ok"; av.innerHTML = `No tamanho real (${am}) a menor letra fica com <b>${LC.fmm(r.menor.mm)} mm</b>: legível.`; }
+    const el = $("cOpcoes"); el.innerHTML = "";
+    r.versoes.forEach((v, k) => {
+      const d = document.createElement("div"); d.className = "cop" + (k === r.sel ? " on" : "");
+      const im = document.createElement("div"); im.className = "im"; const cv = M.novoCanvas(v.c.width, v.c.height); cv.getContext("2d").drawImage(v.c, 0, 0); im.append(cv);
+      const tx = document.createElement("div"); const b = document.createElement("b"); b.textContent = v.nome; if (v.recomendada) { const t = document.createElement("span"); t.className = "rec"; t.textContent = "recomendada"; b.append(t); }
+      const o = document.createElement("small"); o.textContent = v.obs + (v.vazados ? ` · ${v.vazados} vazado${v.vazados > 1 ? "s" : ""} pode${v.vazados > 1 ? "m" : ""} fechar` : ""); if (v.ruim || v.vazados) o.style.color = "#b4231f";
+      const lb = document.createElement("label"); const ck = document.createElement("input"); ck.type = "checkbox"; ck.checked = v.incluir; ck.addEventListener("change", () => { v.incluir = ck.checked; v.mexido = true; }); lb.append(ck, area.id === "rodos" ? " vai para a Linha Clean" : " marcar"); lb.addEventListener("click", e => e.stopPropagation());
+      tx.append(b, o, lb); d.append(im, tx);
+      d.addEventListener("click", () => { r.sel = k; r.escolhida = true; [...el.children].forEach((x, n) => x.classList.toggle("on", n === k)); mostrarOpcao(); checklist(); });
+      el.append(d);
+    });
+    mostrarOpcao(); checklist();
+    if (!$("cNome").value && !$("cTel").value && !C.cleanLido) { C.cleanLido = true; lerClean(true); }
+  }
+  // checklist de aprovação (documentação, item 10): o que dá para conferir sozinho é marcado; o resto você confere
+  const conferidos = {};
+  function checklist() {
+    const r = C.clean, v = r.versoes[r.sel], el = $("cCheck");
+    const auto = (ok, txt, aviso) => `<div><span class="s ${ok === null ? "mn" : ok ? "ok" : "av"}">${ok === null ? "–" : ok ? "✓" : "!"}</span><span>${txt}${!ok && aviso ? " — " + aviso : ""}</span></div>`;
+    const man = (id, txt) => `<div><input type="checkbox" data-c="${id}" ${conferidos[id] ? "checked" : ""}><span>${txt}</span></div>`;
+    el.innerHTML = "<b>Checklist de aprovação</b>" +
+      man("grafia", "O nome da empresa está escrito corretamente?") +
+      auto(v.menorMm == null ? null : !v.ruim, "O nome e os textos são legíveis na dimensão real", v.menorMm != null ? `menor letra ${LC.fmm(v.menorMm)} mm` : "") +
+      auto(!r.precisa || v.id !== "orig", "Textos secundários pequenos foram ampliados ou removidos", "use outra opção") +
+      (v.espMm != null ? auto(!v.apertado, `Espaço entre letras de no mínimo ${String(LC.ESPACO_MIN).replace(".", ",")} mm (a tinta não junta)`, `menor espaço ${LC.fmm(v.espMm)} mm: letras encostam, use a fonte padrão`) : "") +
+      (v.riscos && v.riscos.length ? (v.riscoOk ? auto(true, `Letras que confundem espaçadas: ${v.riscos.map(x => x.txt).join(", ")}`) : auto(false, `Letras que confundem no nome: ${v.riscos.map(x => x.txt).join(", ")}`, "confira no lettering ou use a opção na fonte padrão")) : "") +
+      (v.id === "orig" ? auto(r.finos < 0.002, "Traços com espessura suficiente (mín. " + String(S.cfg.minMm || 0.4).replace(".", ",") + " mm)", "há traço fino: confira no modo SERIGRAFIA ou use Simplificar com IA") : man("tracos", "Os traços têm espessura suficiente?")) +
+      auto(!v.vazados, "Espaços internos das letras continuam abertos", `${v.vazados} vazado(s) pequeno(s)`) +
+      man("simbolo", "O símbolo continua reconhecível?") +
+      auto(true, "Arte inteiramente em preto sólido (#000000)") + auto(true, "Fundo transparente") +
+      auto(true, `Respeita a área máxima (${String(r.area.w).replace(".", ",")} × ${String(r.area.h).replace(".", ",")} mm), sem esticar`) +
+      man("ornamento", "Sem riscos ou ornamentos desnecessários?") +
+      `<div class="note" style="margin-top:4px">Antes da produção, valide na matriz ou na prova de impressão.</div>`;
+    el.querySelectorAll("input[data-c]").forEach(ck => ck.addEventListener("change", () => { conferidos[ck.dataset.c] = ck.checked; }));
+  }
+  function mostrarOpcao() {
+    const v = C.clean.versoes[C.clean.sel].c, dv = $("depois"), k = Math.min(1, 1000 / Math.max(v.width, v.height));
+    dv.width = Math.round(v.width * k); dv.height = Math.round(v.height * k); const g = dv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(v, 0, 0, dv.width, dv.height);
+    $("capB").textContent = "Resultado · logo clean · " + C.clean.versoes[C.clean.sel].nome;
+  }
+  const PH = { zap: "(47) 99999-9999", tel: "(47) 3333-4444", site: "www.empresa.com.br", insta: "@empresa", nenhum: "" };
+  $("cTipo").addEventListener("change", () => { const t = $("cTipo").value, o = C.lido || {}; $("cTel").placeholder = PH[t]; $("cTel").disabled = t === "nenhum";
+    const sug = t === "site" ? o.site : t === "insta" ? o.insta : t === "nenhum" ? "" : o.tel; if (sug != null && (!$("cTel").value || $("cTel").dataset.auto)) { $("cTel").value = sug || ""; $("cTel").dataset.auto = "1"; }
+    if (S.modo === "clean") montarClean(); });
+  $("cTel").addEventListener("input", () => { delete $("cTel").dataset.auto; });
+  let tmrC; for (const id of ["cNome", "cTel"]) $(id).addEventListener("input", () => { clearTimeout(tmrC); tmrC = setTimeout(() => { if (S.modo === "clean") montarClean(); }, 350); });
+  async function lerClean(auto) {
+    const st = $("lerC"); st.textContent = "lendo o texto…";
+    try { preparar(); const o = await LC.lerTexto(C.fonte);
+      C.lido = o; if (o.nome && !$("cNome").value) $("cNome").value = o.nome;
+      if (!o.tel && (o.site || o.insta) && !$("cTel").value) $("cTipo").value = o.site ? "site" : "insta";
+      const t = $("cTipo").value, sug = t === "site" ? o.site : t === "insta" ? o.insta : t === "nenhum" ? "" : o.tel; if (sug && !$("cTel").value) { $("cTel").value = sug; $("cTel").dataset.auto = "1"; }
+      st.textContent = o.nome || o.tel ? "lido · confira antes de usar" : "não consegui ler: digite o nome e o contato"; if (S.modo === "clean") montarClean();
+    } catch (e) { st.textContent = "não consegui ler (" + e.message + "): digite o nome e o telefone"; }
+  }
+  $("bLerC").addEventListener("click", () => lerClean(false));
+  $("bEnviarClean").addEventListener("click", () => {
+    if (!C.clean) return; const vs = C.clean.versoes; if (!vs.some(v => v.incluir)) vs[C.clean.sel].incluir = true;
+    if (!LC.enviar(vs, { cliente: S.clienteClean || "" })) { toast("Não consegui enviar: logo grande demais para passar entre as páginas"); return; }
+    location.href = "clean.html";
+  });
+  // chegou da Linha Clean (ou link com ?modo=clean)
+  (async () => {
+    const q = new URLSearchParams(location.search); let pac = null;
+    try { pac = JSON.parse(localStorage.getItem("twistLogoParaAI") || "null"); } catch (e) {}
+    if (q.get("modo") === "clean") { S.modo = "clean"; syncControles(); }
+    if (pac && Date.now() - pac.quando < 6 * 3600e3) {
+      localStorage.removeItem("twistLogoParaAI"); S.clienteClean = pac.cliente || "";
+      const blob = await (await fetch(pac.img)).blob(), png = /png/.test(blob.type);
+      await abrir(new File([blob], (pac.nome || pac.cliente || "logo") + (png ? ".png" : ".jpg"), { type: blob.type || "image/jpeg" }));
+      if (pac.modo === "clean" || q.get("modo") === "clean") { S.modo = "clean"; syncControles(); atualizar(); }
+    }
+  })();
+
+  /* ---------------- IA paga (Recraft) ---------------- */
   const mesAtual = () => new Date().toISOString().slice(0, 7);
   function gasto(add) {
     let g = {}; try { g = JSON.parse(localStorage.getItem("twistIAgasto") || "{}"); } catch (e) {}
     if (g.mes !== mesAtual()) g = { mes: mesAtual(), usd: 0, vz: 0, n: 0 };
     if (add) { g.usd += add.usd || 0; g.vz += add.vz || 0; g.n++; try { localStorage.setItem("twistIAgasto", JSON.stringify(g)); } catch (e) {} }
-    $("iaGasto").textContent = `· este mês neste computador: US$ ${g.usd.toFixed(2).replace(".", ",")} na Recraft` + (g.vz ? ` e ${g.vz} crédito${g.vz > 1 ? "s" : ""} no Vectorizer` : "");
+    $("iaGasto").textContent = `· este mês neste computador: US$ ${g.usd.toFixed(2).replace(".", ",")} na Recraft`;
   }
   gasto();
   $("iaForca").addEventListener("input", () => $("oIaForca").textContent = (+$("iaForca").value).toFixed(2).replace(".", ","));
@@ -367,25 +532,31 @@
   }
   const ocupado = (b, txt) => { b.dataset.t = b.dataset.t || b.textContent; b.disabled = !!txt; b.textContent = txt || b.dataset.t; };
   const carregarImg = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => { const c = M.novoCanvas(i.naturalWidth, i.naturalHeight); c.getContext("2d").drawImage(i, 0, 0); ok(c); }; i.onerror = () => erro(new Error("imagem inválida")); i.src = src; });
-  $("bIaAchatar").addEventListener("click", async () => {
+  async function achatarComIA(fonte, cor) {
+    let src = fonte; if (Math.min(src.width, src.height) < 256) { const k = 256 / Math.min(src.width, src.height), r = M.novoCanvas(Math.round(src.width * k), Math.round(src.height * k)), g = r.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, r.width, r.height); src = r; }
+    const o = await postar("api/recraft", { acao: "achatar", imagem: dataUrl(src, true), cor, forca: +$("iaForca").value });
+    gasto({ usd: o.custo || 0.04 });
+    return carregarImg(o.imagem);
+  }
+  async function usarIA(b, cor) {
     if (!S.orig) { pedirArquivo(); return; }
-    const b = $("bIaAchatar"); ocupado(b, "IA trabalhando… (até 1 min)");
+    ocupado(b, "IA trabalhando… (até 1 min)");
     try {
       preparar();
-      let src = C.fonte; if (Math.min(src.width, src.height) < 256) { const k = 256 / Math.min(src.width, src.height), r = M.novoCanvas(Math.round(src.width * k), Math.round(src.height * k)), g = r.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, r.width, r.height); src = r; }
-      const o = await postar("api/recraft", { acao: "achatar", imagem: dataUrl(src, true), cor: $("iaCor").value, forca: +$("iaForca").value });
-      gasto({ usd: o.custo || 0.04 });
-      const nova = await carregarImg(o.imagem);
+      const nova = await achatarComIA(C.fonte, cor);
       if (!S.origCliente) S.origCliente = S.orig;
       S.orig = nova; S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null; S.ferr = null;
-      if ($("iaCor").value === "preta" && S.modo === "fundo") S.modo = "preta";
+      if (cor !== "cores" && S.modo === "fundo") S.modo = "preta";
       Object.keys(C).forEach(k => C[k] = null);
       $("bVoltarCliente").hidden = false; $("iaNota").hidden = false;
       $("iaNota").textContent = "A IA redesenhou a logo. Confira letra por letra com a logo do cliente antes de usar: ela pode mudar fonte ou trocar letra. Se não ficar boa, mexa na Força e tente de novo, ou volte para a logo do cliente.";
-      syncControles(); await autoPreparar(false); toast("Pronto! Confira as letras.");
+      const modoAntes = S.modo; syncControles(); await autoPreparar(false); if (modoAntes === "clean") { S.modo = "clean"; syncControles(); atualizar(); }
+      toast("Pronto! Confira as letras.");
     } catch (e) { toast("IA: " + e.message); }
     ocupado(b);
-  });
+  }
+  $("bIaAchatar").addEventListener("click", () => usarIA($("bIaAchatar"), $("iaCor").value));
+  $("bIaClean").addEventListener("click", () => usarIA($("bIaClean"), "clean"));
   $("bVoltarCliente").addEventListener("click", () => {
     if (!S.origCliente) return; S.orig = S.origCliente; S.origCliente = null; S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null;
     Object.keys(C).forEach(k => C[k] = null); $("bVoltarCliente").hidden = true; $("iaNota").hidden = true; syncControles(); autoPreparar(false);
@@ -407,7 +578,6 @@
     ocupado(b);
   }
   $("bIaRecraftVet").addEventListener("click", () => vetorExterno("recraft"));
-  $("bIaVectorizer").addEventListener("click", () => vetorExterno("vectorizer"));
 
   syncControles(); notaTamanho();
   window.LogoAI = { S, C, atualizar, abrir }; // para testes
