@@ -18,7 +18,7 @@
     try {
       const c = await M.lerArquivo(f);
       S.origCliente = null; $("bVoltarCliente").hidden = true; $("iaNota").hidden = true;
-      $("cNome").value = ""; $("cTel").value = ""; C.lido = null; $("lerC").textContent = ""; C.cleanLido = false; C.clean = null;
+      $("cNome").value = ""; $("cTel").value = ""; $("cTexto").value = ""; C.lido = null; $("lerC").textContent = ""; C.cleanLido = false; C.clean = null;
       S.orig = c; S.nome = (f.name || "logo").replace(/\.[^.]+$/, "") || "logo";
       S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null; S.hist = []; S.cfg = Object.assign(PADRAO(), { corUnica: S.cfg.corUnica }); S.ferr = null;
       Object.keys(C).forEach(k => C[k] = null);
@@ -421,7 +421,7 @@
     const R = M.renderizar(C.A, C.pal, Object.assign(cfgRender(1600), { modo: "serigrafia", larguraMm: larg, minMm: S.cfg.minMm || 0.4, engrossar: false }));
     const base = LC.aparar(R.canvas); if (!base) return;
     const ant = C.clean, mmPx = c => LC.mmPorPx(c, 1, area);
-    const r = LC.opcoes(base, { mmPx, area, nome: $("cNome").value, tipo: $("cTipo").value, contato: $("cTel").value });
+    const r = LC.opcoes(base, { mmPx, area, nome: $("cNome").value, tipo: $("cTipo").value, contato: $("cTel").value, texto: $("cTexto").value });
     r.finos = (R.nFinos || 0) / (R.OW * R.OH); r.area = area; r.base = base;
     r.versoes.forEach(v => { const a = ant && ant.versoes.find(o => o.id === v.id && o.mexido); v.incluir = a ? a.incluir : !!v.recomendada; if (a) v.mexido = true; });
     const selAnt = ant ? ant.versoes[ant.sel] : null, i = selAnt ? r.versoes.findIndex(v => v.id === selAnt.id) : -1;
@@ -443,7 +443,7 @@
       el.append(d);
     });
     mostrarOpcao(); checklist();
-    if (!$("cNome").value && !$("cTel").value && !C.cleanLido) { C.cleanLido = true; lerClean(true); }
+    if (!$("cNome").value && !$("cTel").value && !C.cleanLido) { C.cleanLido = true; doArquivo(); if ($("cNome").value || $("cTel").value) setTimeout(montarClean, 0); lerClean(true); }
   }
   // checklist de aprovação (documentação, item 10): o que dá para conferir sozinho é marcado; o resto você confere
   const conferidos = {};
@@ -476,19 +476,30 @@
     const sug = t === "site" ? o.site : t === "insta" ? o.insta : t === "nenhum" ? "" : o.tel; if (sug != null && (!$("cTel").value || $("cTel").dataset.auto)) { $("cTel").value = sug || ""; $("cTel").dataset.auto = "1"; }
     if (S.modo === "clean") montarClean(); });
   $("cTel").addEventListener("input", () => { delete $("cTel").dataset.auto; });
-  let tmrC; for (const id of ["cNome", "cTel"]) $(id).addEventListener("input", () => { clearTimeout(tmrC); tmrC = setTimeout(() => { if (S.modo === "clean") montarClean(); }, 350); });
+  let tmrC; for (const id of ["cNome", "cTel", "cTexto"]) $(id).addEventListener("input", () => { clearTimeout(tmrC); tmrC = setTimeout(() => { if (S.modo === "clean") montarClean(); }, 350); });
+  // nome e telefone pelo nome do arquivo (ex.: "ROMAS_CLEAN__2299968-4141.jpeg" ou "ROMA'S CLEAN (22)99968-4141")
+  function doArquivo() {
+    const n = (S.nome || "").replace(/[_]+/g, " "), m = n.match(/\(?\d{2}\)?\s*9?\s?\d{4}[\s.-]?\d{4}/);
+    if (m && !$("cTel").value && ($("cTipo").value === "zap" || $("cTipo").value === "tel")) { const d = m[0].replace(/\D/g, ""); $("cTel").value = d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : m[0]; $("cTel").dataset.auto = "1"; }
+    let nome = n.replace(m ? m[0] : "", " ").replace(/\b(logo|logomarca|img|image|imagem|whats?app|zap|final|cópia|copia)\b/gi, " ").replace(/[()\-]+/g, " ").replace(/\s+/g, " ").trim();
+    if (nome && !/^\d+$/.test(nome) && !$("cNome").value) { if (nome === nome.toUpperCase()) nome = nome.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()); $("cNome").value = nome; }
+    if (m || nome) $("lerC").textContent = "nome/telefone tirados do nome do arquivo · confira";
+  }
   async function lerClean(auto) {
     const st = $("lerC"); st.textContent = "lendo o texto…";
     try { preparar(); const o = await LC.lerTexto(C.fonte);
       C.lido = o; if (o.nome && !$("cNome").value) $("cNome").value = o.nome;
       if (!o.tel && (o.site || o.insta) && !$("cTel").value) $("cTipo").value = o.site ? "site" : "insta";
       const t = $("cTipo").value, sug = t === "site" ? o.site : t === "insta" ? o.insta : t === "nenhum" ? "" : o.tel; if (sug && !$("cTel").value) { $("cTel").value = sug; $("cTel").dataset.auto = "1"; }
-      st.textContent = o.nome || o.tel ? "lido · confira antes de usar" : "não consegui ler: digite o nome e o contato"; if (S.modo === "clean") montarClean();
-    } catch (e) { st.textContent = "não consegui ler (" + e.message + "): digite o nome e o telefone"; }
+      st.textContent = o.nome || o.tel ? "lido · confira antes de usar" : $("cNome").value ? "confira o nome e o contato" : "não consegui ler: digite o nome e o contato"; if (S.modo === "clean") montarClean();
+    } catch (e) { st.textContent = $("cNome").value || $("cTel").value ? "nome/contato tirados do nome do arquivo · confira" : "não consegui ler (" + e.message + "): digite o nome e o contato"; }
   }
   $("bLerC").addEventListener("click", () => lerClean(false));
   $("bEnviarClean").addEventListener("click", () => {
-    if (!C.clean) return; const vs = C.clean.versoes; if (!vs.some(v => v.incluir)) vs[C.clean.sel].incluir = true;
+    if (!C.clean) return; const todas = C.clean.versoes; if (!todas.some(v => v.incluir)) todas[C.clean.sel].incluir = true;
+    // só as opções marcadas, com no máx. 1600 px (o envio entre páginas tem limite de espaço no navegador)
+    const vs = todas.filter(v => v.incluir).map(v => { const k = Math.min(1, 1600 / Math.max(v.c.width, v.c.height)); if (k >= 1) return v; const c = M.novoCanvas(Math.round(v.c.width * k), Math.round(v.c.height * k)), g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(v.c, 0, 0, c.width, c.height); return Object.assign({}, v, { c }); });
+    for (const k of ["twistLogoParaAI", "twistLogoParaGerador", "twistCleanEnvio"]) try { localStorage.removeItem(k); } catch (e) {}
     if (!LC.enviar(vs, { cliente: S.clienteClean || "" })) { toast("Não consegui enviar: logo grande demais para passar entre as páginas"); return; }
     location.href = "clean.html";
   });

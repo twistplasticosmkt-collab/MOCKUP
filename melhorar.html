@@ -233,7 +233,8 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <div id="cAviso" class="aviso" style="margin-top:8px"></div>
       <label class="campo">Nome (como deve sair)<input id="cNome" type="text" placeholder="Nome da empresa"></label>
       <div class="mmgrid" style="grid-template-columns:120px 1fr"><label>Contato<select id="cTipo" style="min-height:34px"><option value="zap">WhatsApp</option><option value="tel">Telefone</option><option value="site">Site</option><option value="insta">Instagram</option><option value="nenhum">Sem contato</option></select></label><label>&nbsp;<input id="cTel" type="text" placeholder="(47) 99999-9999"></label></div>
-      <p class="note" style="margin:4px 0 0">Padrão Clean: no máximo 35 × 12 mm, só o nome e uma linha de contato. Símbolo, slogan e texto miúdo saem.</p>
+      <label class="campo">Texto embaixo do nome (opcional)<input id="cTexto" type="text" placeholder="ex.: Produtos de Higienização"></label>
+      <p class="note" style="margin:4px 0 0">Padrão Clean: no máximo 35 × 12 mm, o nome, um texto curto opcional (fonte espaçada) e uma linha de contato. Símbolo, slogan e texto miúdo saem.</p>
       <div class="row" style="gap:6px;margin-top:6px"><button class="btn mini" id="bLerC">Ler texto da logo</button><span class="note" id="lerC" style="margin:0"></span></div>
       <button class="btn mini" id="bIaClean" style="margin-top:8px" title="Pede para a IA simplificar seguindo as regras da Twist Clean: mantém o nome e o símbolo, tira slogan, telefone e texto miúdo, engrossa traço fino · ~US$ 0,04">✨ Simplificar com IA (regras Clean)</button>
       <div id="cOpcoes" class="copcoes"></div>
