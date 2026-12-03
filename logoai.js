@@ -58,7 +58,24 @@
   /* ---------------- controles ---------------- */
   const sliders = { tol: ["oTol", v => v == 0 ? "não" : v], nc: ["oNc", v => v == 0 ? "auto" : v + (v == 1 ? " cor" : " cores")], suav: ["oSuav", v => (v / 10).toFixed(1)], esp: ["oEsp", v => (v > 0 ? "+" : "") + v], limpa: ["oLimpa", v => v == 0 ? "não" : v + "x"], minMm: ["oMin", v => (+v).toFixed(2).replace(".", ",") + " mm"], giro: ["oGiro", v => (+v).toFixed(1).replace(".", ",") + "°"] };
   const chaveCfg = { tol: "tol", nc: "k", suav: "suav", esp: "esp", limpa: "limpa", minMm: "minMm" };
+  // LINHA FITNESS (todos os modos) ou LINHA CLEAN (só o que é da Clean)
+  S.linha = new URLSearchParams(location.search).get("modo") === "clean" ? "clean" : (localStorage.getItem("twistLogoLinha") || "fitness");
+  function garantirLinha() { if (S.linha === "clean") { S.modo = "clean"; S.ferr = null; } else if (S.modo === "clean") S.modo = "preta"; }
+  function aplicarLinha() {
+    const cl = S.linha === "clean", vis = (el, v) => { if (el) el.hidden = !v; };
+    [...$("linhas").children].forEach(b => b.classList.toggle("on", b.dataset.l === S.linha));
+    vis($("modos"), !cl); vis($("modos").querySelector('[data-m="clean"]'), false); vis($("bLote"), !cl); vis($("cardIA"), !cl); vis($("cands"), !cl);
+    vis(document.querySelector(".foto"), !cl); vis($("bGerador").parentElement, !cl); vis($("wMm").closest(".mmgrid"), !cl); vis($("tamNota"), !cl);
+    document.title = cl ? "Twist Logo AI · Linha Clean" : "Twist Logo AI · Linha Fitness";
+  }
+  $("linhas").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b || b.dataset.l === S.linha) return;
+    S.linha = b.dataset.l; try { localStorage.setItem("twistLogoLinha", S.linha); } catch (er) {}
+    if (S.linha === "fitness") S.modo = "preta";
+    syncControles(); if (S.orig) agendar(true);
+  });
   function syncControles() {
+    garantirLinha(); aplicarLinha();
     for (const id in chaveCfg) $(id).value = S.cfg[chaveCfg[id]];
     $("giro").value = S.ed.giro || 0; $("miolo").checked = S.cfg.miolo; $("engrossar").checked = S.cfg.engrossar; $("marcarFinos").checked = S.cfg.marcarFinos;
     for (const id in sliders) $(sliders[id][0]).textContent = sliders[id][1]($(id).value);
@@ -117,7 +134,7 @@
   }
   const cfgRender = (ladoPx, modo) => { const m = modo || S.modo; return Object.assign({}, S.cfg, { modo: m === "clean" ? "preta" : m, corUnica: m === "clean" ? "#000000" : S.cfg.corUnica, ladoPx, larguraMm: larguraConteudoMm() || 80 }); };
   function atualizar() {
-    if (!S.orig) return;
+    garantirLinha(); if (!S.orig) return;
     const t0 = performance.now();
     preparar(); montarPaleta();
     C.R = M.renderizar(C.A, C.pal, cfgRender(1400));
@@ -436,7 +453,7 @@
       const d = document.createElement("div"); d.className = "cop" + (k === r.sel ? " on" : "");
       const im = document.createElement("div"); im.className = "im"; const cv = M.novoCanvas(v.c.width, v.c.height); cv.getContext("2d").drawImage(v.c, 0, 0); im.append(cv);
       const tx = document.createElement("div"); const b = document.createElement("b"); b.textContent = v.nome; if (v.recomendada) { const t = document.createElement("span"); t.className = "rec"; t.textContent = "recomendada"; b.append(t); }
-      const o = document.createElement("small"); o.textContent = v.obs + (v.vazados ? ` · ${v.vazados} vazado${v.vazados > 1 ? "s" : ""} pode${v.vazados > 1 ? "m" : ""} fechar` : ""); if (v.ruim || v.vazados) o.style.color = "#b4231f";
+      const o = document.createElement("small"); o.textContent = v.obs + (v.vazados ? ` · ${v.vazados} vazado${v.vazados > 1 ? "s" : ""} pode${v.vazados > 1 ? "m" : ""} fechar` : "") + (v.aberturas ? ` · ${v.aberturas} abertura${v.aberturas > 1 ? "s" : ""} pode${v.aberturas > 1 ? "m" : ""} fechar com a tinta` : ""); if (v.ruim || v.vazados || v.aberturas) o.style.color = "#b4231f";
       const lb = document.createElement("label"); const ck = document.createElement("input"); ck.type = "checkbox"; ck.checked = v.incluir; ck.addEventListener("change", () => { v.incluir = ck.checked; v.mexido = true; }); lb.append(ck, area.id === "rodos" ? " vai para a Linha Clean" : " marcar"); lb.addEventListener("click", e => e.stopPropagation());
       tx.append(b, o, lb); d.append(im, tx);
       d.addEventListener("click", () => { r.sel = k; r.escolhida = true; [...el.children].forEach((x, n) => x.classList.toggle("on", n === k)); mostrarOpcao(); checklist(); });
@@ -459,6 +476,7 @@
       (v.riscos && v.riscos.length ? (v.riscoOk ? auto(true, `Letras que confundem espaçadas: ${v.riscos.map(x => x.txt).join(", ")}`) : auto(false, `Letras que confundem no nome: ${v.riscos.map(x => x.txt).join(", ")}`, "confira no lettering ou use a opção na fonte padrão")) : "") +
       (v.id === "orig" ? auto(r.finos < 0.002, "Traços com espessura suficiente (mín. " + String(S.cfg.minMm || 0.4).replace(".", ",") + " mm)", "há traço fino: confira no modo SERIGRAFIA ou use Simplificar com IA") : man("tracos", "Os traços têm espessura suficiente?")) +
       auto(!v.vazados, "Espaços internos das letras continuam abertos", `${v.vazados} vazado(s) pequeno(s)`) +
+      (v.aberturas != null && v.tipo !== "original" ? auto(!v.aberturas, `Aberturas das letras e números não fecham com a tinta (perna do 9, do 6, do e), simulando ${String(LC.GANHO_TINTA).replace(".", ",")} mm de espalhamento`, `${v.aberturas} abertura(s) fecham (marcadas em vermelho no resultado): aumente a letra ou use a fonte padrão`) : "") +
       man("simbolo", "O símbolo continua reconhecível?") +
       auto(true, "Arte inteiramente em preto sólido (#000000)") + auto(true, "Fundo transparente") +
       auto(true, `Respeita a área máxima (${String(r.area.w).replace(".", ",")} × ${String(r.area.h).replace(".", ",")} mm), sem esticar`) +
@@ -469,6 +487,9 @@
   function mostrarOpcao() {
     const v = C.clean.versoes[C.clean.sel].c, dv = $("depois"), k = Math.min(1, 1000 / Math.max(v.width, v.height));
     dv.width = Math.round(v.width * k); dv.height = Math.round(v.height * k); const g = dv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(v, 0, 0, dv.width, dv.height);
+    // marca em vermelho onde a tinta fecha uma abertura (perna do 9, olho do e…)
+    const pts = C.clean.versoes[C.clean.sel].pontosAb || [], r = Math.max(8, dv.height * 0.05); g.strokeStyle = "#e0262b"; g.lineWidth = Math.max(2, r * 0.18);
+    pts.forEach(p => { g.beginPath(); g.arc(p.x * k + r * 0.4, p.y * k + r * 0.4, r, 0, Math.PI * 2); g.stroke(); });
     $("capB").textContent = "Resultado · logo clean · " + C.clean.versoes[C.clean.sel].nome;
   }
   const PH = { zap: "(47) 99999-9999", tel: "(47) 3333-4444", site: "www.empresa.com.br", insta: "@empresa", nenhum: "" };
@@ -507,12 +528,12 @@
   (async () => {
     const q = new URLSearchParams(location.search); let pac = null;
     try { pac = JSON.parse(localStorage.getItem("twistLogoParaAI") || "null"); } catch (e) {}
-    if (q.get("modo") === "clean") { S.modo = "clean"; syncControles(); }
+    syncControles();
     if (pac && Date.now() - pac.quando < 6 * 3600e3) {
       localStorage.removeItem("twistLogoParaAI"); S.clienteClean = pac.cliente || "";
       const blob = await (await fetch(pac.img)).blob(), png = /png/.test(blob.type);
       await abrir(new File([blob], (pac.nome || pac.cliente || "logo") + (png ? ".png" : ".jpg"), { type: blob.type || "image/jpeg" }));
-      if (pac.modo === "clean" || q.get("modo") === "clean") { S.modo = "clean"; syncControles(); atualizar(); }
+      if (pac.modo === "clean" || q.get("modo") === "clean") { S.linha = "clean"; S.modo = "clean"; syncControles(); atualizar(); }
     }
   })();
 

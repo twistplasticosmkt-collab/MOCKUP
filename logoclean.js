@@ -81,6 +81,27 @@
     }
     return peq;
   };
+  /* aberturas que a tinta fecha: engorda o desenho como a tinta espalha na serigrafia (~0,1 mm de cada lado)
+     e conta os buracos novos que aparecem (a "perna" do 9, do 6, do e, do a fechando e virando bolinha) */
+  LC.GANHO_TINTA = 0.1;
+  LC.aberturas = function (c, mmPx, rx, pontos) {
+    const passo = 0.04, k = Math.min(1, mmPx / passo), W = Math.max(2, Math.round(c.width * k)), H = Math.max(2, Math.round(c.height * k)), t = novo(W + 8, H + 8);
+    t.getContext("2d").drawImage(c, 4, 4, W, H); const Wt = W + 8, Ht = H + 8, d = t.getContext("2d").getImageData(0, 0, Wt, Ht).data, N = Wt * Ht;
+    const m0 = new Uint8Array(N); for (let p = 0; p < N; p++) m0[p] = d[p * 4 + 3] >= 128 ? 1 : 0;
+    const r = Math.max(1, Math.round((rx || LC.GANHO_TINTA) / (mmPx / k))), a = new Uint8Array(N), b = new Uint8Array(N);
+    for (let y = 0; y < Ht; y++) for (let x = 0; x < Wt; x++) { let v = 0; for (let q = Math.max(0, x - r); q <= Math.min(Wt - 1, x + r) && !v; q++) v = m0[y * Wt + q]; a[y * Wt + x] = v; }
+    for (let x = 0; x < Wt; x++) for (let y = 0; y < Ht; y++) { let v = 0; for (let q = Math.max(0, y - r); q <= Math.min(Ht - 1, y + r) && !v; q++) v = a[q * Wt + x]; b[y * Wt + x] = v; }
+    // buracos fechados (fundo que não chega na borda); com "ref", conta só os que não existiam antes (abertura que virou buraco)
+    const minPx = Math.max(2, Math.round(0.05 / ((mmPx / k) * (mmPx / k)))); // buraco novo com menos de 0,05 mm² é só um cantinho entre perna e haste
+    const buracos = (m, ref) => { const vis = new Uint8Array(N), f = new Int32Array(N), dentro = new Uint8Array(N); let n = 0;
+      for (let p0 = 0; p0 < N; p0++) { if (vis[p0] || m[p0]) continue; let h = 0, e = 0, borda = false; f[e++] = p0; vis[p0] = 1;
+        while (h < e) { const p = f[h++], x = p % Wt, y = (p - x) / Wt; if (x === 0 || y === 0 || x === Wt - 1 || y === Ht - 1) borda = true;
+          for (const q of [x > 0 ? p - 1 : -1, x < Wt - 1 ? p + 1 : -1, p - Wt, p + Wt]) { if (q < 0 || q >= N || vis[q] || m[q]) continue; vis[q] = 1; f[e++] = q; } }
+        if (borda || e < minPx) continue; for (let t = 0; t < e; t++) dentro[f[t]] = 1;
+        if (!ref) n++; else { let velho = false; for (let t = 0; t < e && !velho; t++) velho = !!ref[f[t]]; if (!velho) { n++; if (pontos) { const p = f[0], x = p % Wt; pontos.push({ x: (x - 4) / k, y: ((p - x) / Wt - 4) / k }); } } } }
+      return { n, dentro }; };
+    return buracos(b, buracos(m0).dentro).n;
+  };
   LC.letras = (c, an, mmPx) => an.linhas.map(l => Object.assign({}, l, { mm: l.letra * mmPx })).sort((a, b) => a.mm - b.mm);
 
   LC.texto = function (txt, alt) {
@@ -110,6 +131,14 @@
 
   /* ---------- PADRÃO CLEAN: nome em cima, contato embaixo, tudo dentro de 35 × 12 mm ---------- */
   // texto letra a letra, com espaço extra entre letras e mais ainda nos pares que confundem (L + i)
+  // contato: Verdana Bold tem o 9, o 6 e o 3 bem abertos (no Arial Black a perna do 9 quase encosta e fecha com a tinta)
+  LC.FONTE_NUM = '700 100px Verdana, "DejaVu Sans", Tahoma, Arial, sans-serif';
+  // fontes que o sistema testa no contato e no texto de apoio (usa a instalada que fecha menos aberturas na serigrafia)
+  LC.FONTES_APOIO = [["Bahnschrift", 600], ["Verdana", 700], ["DejaVu Sans", 700], ["Arial", 700], ["Tahoma", 700]];
+  // a fonte está instalada? (mede um texto com ela e com as fontes genéricas; se der igual às duas, o navegador trocou)
+  const instalada = nome => { const g = novo(10, 10).getContext("2d"), t = "mmmmmmmmmlli 9966", w = f => { g.font = f; return g.measureText(t).width; };
+    return w(`72px "${nome}", monospace`) !== w("72px monospace") || w(`72px "${nome}", serif`) !== w("72px serif"); };
+  LC.fontesDisp = () => { const out = LC.FONTES_APOIO.filter(([n]) => instalada(n)).map(([n, p]) => `${p} 100px "${n}", Arial, sans-serif`); return out.length ? out : [LC.FONTE_NUM]; };
   LC.FONTE_TEXTO = '700 100px Arial, "Helvetica Neue", Helvetica, sans-serif'; // texto de apoio: mais leve e espaçado
   LC.textoEsp = function (txt, alt, track, fonte) {
     const f = (fonte || LC.FONTE).replace("100px", alt + "px"), g0 = novo(10, 10).getContext("2d"); g0.font = f;
@@ -127,11 +156,11 @@
     g.beginPath(); g.moveTo(a * 0.2, a * 0.68); g.lineTo(a * 0.06, a * 0.96); g.lineTo(a * 0.36, a * 0.86); g.closePath(); g.fill(); return c;
   };
   // linha de contato: WhatsApp (ícone + número), telefone, site ou Instagram
-  LC.contato = function (tipo, valor) {
+  LC.contato = function (tipo, valor, fonte) {
     valor = (valor || "").trim(); if (!valor || tipo === "nenhum") return null; const alt = 200;
     if (tipo === "site") valor = valor.replace(/^https?:\/\//i, "").replace(/\/$/, "").toLowerCase();
     if (tipo === "insta" && valor[0] !== "@") valor = "@" + valor.replace(/^.*instagram\.com\//i, "");
-    const t = LC.textoEsp(valor, alt, 0.04);
+    const t = LC.textoEsp(valor, alt, 0.06, fonte || LC.FONTE_NUM);
     return tipo === "zap" ? LC.compor([{ c: LC.iconeZap(240), alt: 1 }, { c: t, alt: 0.85 }], 0.2) : t;
   };
   // espaços (colunas vazias) entre letras de uma linha, em px
@@ -201,19 +230,29 @@
     const nota = (c) => { const l = LC.letras(c, LC.analisar(c), mmPx(c)); return { menorMm: l.length ? l[0].mm : null, ruim: !!(l.length && l[0].mm < LC.LETRA_MIN), vaz: LC.vazados(c, mmPx(c)) }; };
     const add = (id, nome, tipo, c, extra) => { if (!c) return; const n = nota(c), e = extra || {}, apertado = e.espMm != null && e.espMm < LC.ESPACO_MIN - 1e-6;
       const obs = (n.menorMm != null ? `menor letra: ${LC.fmm(n.menorMm)} mm` : "sem texto") + (e.espMm != null ? ` · espaço entre letras: ${LC.fmm(e.espMm)} mm` : "") + (e.aberto ? " (aberto pelo sistema)" : "") + (e.riscos && e.riscos.length ? (e.riscoOk ? ` · ${e.riscos.map(r => r.txt.split(" (")[0]).join(", ")} espaçado` : ` · confira ${e.riscos.map(r => r.txt).join(", ")}`) : "") + (e.riscosTx && e.riscosTx.length ? ` · texto: ${e.riscosTx.map(r => r.txt.split(" (")[0]).join(", ")} espaçado` : "");
-      vs.push(Object.assign({ id, nome, tipo, c, obs, ruim: n.ruim || apertado, apertado, menorMm: n.menorMm, vazados: n.vaz }, e)); };
+      const pts = [], ab = tipo === "original" ? 0 : LC.aberturas(c, mmPx(c), null, pts);
+      vs.push(Object.assign({ id, nome, tipo, c, obs, ruim: n.ruim || apertado, apertado, menorMm: n.menorMm, vazados: n.vaz, aberturas: ab, pontosAb: pts }, e)); };
     add("orig", "Logo do cliente", "original", base);
     // PADRÃO CLEAN (35 × 12 mm): só o nome + uma linha de contato; símbolo, slogan e texto miúdo saem
     const area0 = o.area || { w: LC.MM_W, h: LC.MM_H }, nomeTxt = (o.nome || "").trim(), riscos = LC.paresRisco(nomeTxt);
-    const cont = LC.contato(o.tipo || "zap", o.contato != null ? o.contato : o.tel), txtApoio = (o.texto || "").trim();
+    const tipoC = o.tipo || "zap", valC = o.contato != null ? o.contato : o.tel, txtApoio = (o.texto || "").trim(), fontes = LC.fontesDisp();
+    let cont = LC.contato(tipoC, valC, fontes[0]);
     const nomeOrig = an.linhas.length ? LC.nomeDaLogo(base, an) : null, nomeRef = nomeOrig || (nomeTxt ? LC.textoEsp(nomeTxt, 200) : null);
     // texto de apoio: fonte espaçada; se a letra não chegar a 1,5 mm, tenta em MAIÚSCULAS (letra mais alta na mesma largura)
     let apoio = null, apoioMai = false;
     if (txtApoio) {
-      const tent = [[txtApoio, 0.12], [txtApoio.toLocaleUpperCase("pt-BR"), 0.1], [txtApoio.toLocaleUpperCase("pt-BR"), 0.06]].map(([t, tr], i) => {
-        const cv = LC.textoEsp(t, 200, tr, LC.FONTE_TEXTO); if (!nomeRef) return { cv, l: 0, i };
-        const m = LC.montarPadrao(nomeRef, [cv, cont], area0).c; return { cv, l: nota(m).menorMm || 0, i }; });
-      const ok = tent.find(t => t.l >= LC.LETRA_MIN), esc = ok || tent.reduce((a, b) => (b.l > a.l ? b : a)); apoio = esc.cv; apoioMai = esc.i > 0;
+      const tent = [];
+      [[txtApoio, 0.12], [txtApoio.toLocaleUpperCase("pt-BR"), 0.1], [txtApoio.toLocaleUpperCase("pt-BR"), 0.06]].forEach(([t, tr], i) => fontes.forEach(f => {
+        const cv = LC.textoEsp(t, 200, tr, f); if (!nomeRef) { tent.push({ cv, l: 0, ab: 0, i }); return; }
+        const r = LC.padrao(nomeRef, [cv], area0); tent.push({ cv, l: nota(r.c).menorMm || 0, ab: LC.aberturas(cv, r.mmL[0]), i }); }));
+      // 1º letra ≥ 1,5 mm e sem abertura fechando; 2º letra ≥ 1,5 mm; senão a de letra maior
+      const esc = tent.find(t => t.l >= LC.LETRA_MIN && !t.ab) || tent.find(t => t.l >= LC.LETRA_MIN) || tent.reduce((a, b) => (b.l > a.l ? b : a)); apoio = esc.cv; apoioMai = esc.i > 0;
+    }
+    // contato: a fonte instalada em que nenhum número fecha (9, 6, 8) no tamanho real
+    if (cont && nomeRef && fontes.length > 1) {
+      let melhor = null;
+      for (const f of fontes) { const k = LC.contato(tipoC, valC, f), r = LC.padrao(nomeRef, [apoio, k], area0), ab = LC.aberturas(k, r.mmL[r.mmL.length - 1]); if (!melhor || ab < melhor.ab) melhor = { k, ab }; if (!ab) break; }
+      cont = melhor.k;
     }
     const linhas = [apoio, cont];
     const cTxt = (apoio ? (apoioMai ? " + texto (maiúsculas)" : " + texto") : "") + (cont ? " + " + ({ zap: "WhatsApp", tel: "telefone", site: "site", insta: "Instagram" }[o.tipo || "zap"] || "contato") : "");
@@ -258,7 +297,7 @@
     const cand = ordem.map(id => vs.find(v => v.id === id)).filter(Boolean);
     // no padrão, o nome original ganha se só tiver poucos vazados miúdos (veio de folha, miolo de letra cursiva): o aviso continua na opção
     const p1 = vs.find(v => v.id === "pad1");
-    const rec = (padrao && p1 && !riscos.length && !p1.ruim && p1.vazados <= 5 ? p1 : null) || cand.find(v => !v.ruim && !v.vazados) || cand.find(v => !v.ruim) || cand[0] || vs[0];
+    const rec = (padrao && p1 && !riscos.length && !p1.ruim && p1.vazados <= 5 && !p1.aberturas ? p1 : null) || cand.find(v => !v.ruim && !v.vazados && !v.aberturas) || cand.find(v => !v.ruim && !v.vazados) || cand.find(v => !v.ruim) || cand[0] || vs[0];
     rec.recomendada = true;
     return { versoes: vs, menor, precisa, temTexto: ls.length > 0, recomendada: rec, linhas: ls };
   };

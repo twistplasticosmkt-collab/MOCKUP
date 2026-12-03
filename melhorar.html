@@ -119,6 +119,10 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 .btn.grande{min-height:48px;font-size:15px;letter-spacing:.2px}
 .btn.mini{min-height:32px;padding:4px 10px;font-size:12.5px}
 .modos{display:flex;flex-wrap:wrap;gap:6px}
+.linhas{display:flex;border:2px solid #14171c;border-radius:12px;overflow:hidden}
+.linhas button{font:800 13px inherit;letter-spacing:.4px;min-height:44px;padding:6px 16px;border:0;background:#fff;color:#14171c;cursor:pointer}
+.linhas button+button{border-left:2px solid #14171c}
+.linhas button.on{background:#14171c;color:#fff}
 .modos button{font:700 12.5px inherit;letter-spacing:.3px;min-height:40px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:#14171c;cursor:pointer}
 .modos button:hover{border-color:#c8102e}
 .modos button.on{background:#14171c;border-color:#14171c;color:#fff}
@@ -179,6 +183,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </nav>
 <main class="conteudo">
 <div class="topo">
+  <div class="linhas" id="linhas"><button data-l="fitness">LINHA FITNESS</button><button data-l="clean">LINHA CLEAN</button></div>
   <button class="btn pri grande" id="bAuto">✨ PREPARAR LOGO AUTOMATICAMENTE</button>
   <div class="modos" id="modos">
     <button data-m="preta" class="on">PRETA 2D</button>
@@ -311,7 +316,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
         <figure><figcaption id="capB">Resultado</figcaption><div class="vis" id="visB"><canvas id="depois"></canvas><img id="vetImg" alt="Prévia do vetor" hidden></div></figure>
       </div>
     </div>
-    <div class="card ia" style="margin-top:12px">
+    <div class="card ia" id="cardIA" style="margin-top:12px">
       <h2>Inteligência artificial <small id="iaGasto"></small></h2>
       <p class="note" style="margin-top:0">Só gasta crédito quando você clica. Use quando o tratamento grátis não resolver (logo 3D, com relevo, brilho, foto de fachada).</p>
       <div class="iagrid">
