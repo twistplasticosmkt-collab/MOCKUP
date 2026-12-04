@@ -373,7 +373,7 @@
       const tx = document.createElement("div"); const b = document.createElement("b"); b.textContent = it.f.name || it.nome; const sp = document.createElement("span"); sp.textContent = it.status; sp.className = it.classe; tx.append(b, sp);
       const ac = document.createElement("div"); ac.className = "row";
       if (it.saidas.length) { const bv = document.createElement("button"); bv.className = "btn mini"; bv.textContent = "Revisar"; bv.addEventListener("click", () => revisar(i)); ac.append(bv); }
-      if (it.feito && !it.ia) { const bi = document.createElement("button"); bi.className = "btn mini"; bi.textContent = "✨ IA"; bi.title = "Tratar esta logo com a IA da OpenAI (~US$ 0,10)"; bi.addEventListener("click", () => iaNoItem(i)); ac.append(bi); }
+      if (it.feito && !it.ia) { const bi = document.createElement("button"); bi.className = "btn mini"; bi.textContent = "✨ IA"; bi.title = "Tratar esta logo com a IA escolhida (Recraft ~US$ 0,04 · OpenAI ~US$ 0,10)"; bi.addEventListener("click", () => iaNoItem(i)); ac.append(bi); }
       const bx = document.createElement("button"); bx.className = "btn mini"; bx.textContent = "✕"; bx.title = "Tirar do lote"; bx.addEventListener("click", () => { L.itens.splice(i, 1); loteDesenhar(); }); ac.append(bx);
       r.append(th, tx, ac); el.append(r);
     });
@@ -473,7 +473,7 @@
     const R = M.renderizar(C.A, C.pal, Object.assign(cfgRender(1600), { modo: "serigrafia", larguraMm: larg, minMm: S.cfg.minMm || 0.4, engrossar: false }));
     const base = LC.aparar(R.canvas); if (!base) return;
     const ant = C.clean, mmPx = c => LC.mmPorPx(c, 1, area);
-    const r = LC.opcoes(base, { mmPx, area, nome: $("cNome").value, tipo: $("cTipo").value, contato: $("cTel").value, texto: $("cTexto").value, gpt: !!S.iaGpt, padrao: $("cPadrao").value });
+    const r = LC.opcoes(base, { mmPx, area, nome: $("cNome").value, tipo: $("cTipo").value, contato: $("cTel").value, texto: $("cTexto").value, gpt: !!S.iaGpt, ia: !!S.origCliente, padrao: $("cPadrao").value });
     r.finos = (R.nFinos || 0) / (R.OW * R.OH); r.area = area; r.base = base;
     r.versoes.forEach(v => { const a = ant && ant.versoes.find(o => o.id === v.id && o.mexido); v.incluir = a ? a.incluir : !!v.recomendada; if (a) v.mexido = true; });
     const selAnt = ant ? ant.versoes[ant.sel] : null, i = selAnt ? r.versoes.findIndex(v => v.id === selAnt.id) : -1;
@@ -586,8 +586,8 @@
     g.oa = g.oa || 0;
     if (add) { g.usd += add.usd || 0; g.vz += add.vz || 0; g.oa += add.oa || 0; g.n++; try { localStorage.setItem("twistIAgasto", JSON.stringify(g)); } catch (e) {} }
     const f = v => v.toFixed(2).replace(".", ",");
-    $("iaGasto").textContent = `· este mês neste computador: ~US$ ${f(g.oa)} na OpenAI` + (g.usd ? ` · US$ ${f(g.usd)} na Recraft` : "");
-    $("gptGasto").textContent = `Este mês neste computador: ~US$ ${f(g.oa)} no GPT (valor estimado; o real fica no painel da OpenAI).`;
+    const txt = `este mês neste computador: US$ ${f(g.usd)} na Recraft` + (g.oa ? ` · ~US$ ${f(g.oa)} na OpenAI` : "");
+    $("iaGasto").textContent = "· " + txt; $("gptGasto").textContent = txt.charAt(0).toUpperCase() + txt.slice(1) + ".";
   }
   gasto();
   function dataUrl(canvas, fundoBranco) {
@@ -607,18 +607,30 @@
   }
   const ocupado = (b, txt) => { b.dataset.t = b.dataset.t || b.textContent; b.disabled = !!txt; b.textContent = txt || b.dataset.t; };
   const carregarImg = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => { const c = M.novoCanvas(i.naturalWidth, i.naturalHeight); c.getContext("2d").drawImage(i, 0, 0); ok(c); }; i.onerror = () => erro(new Error("imagem inválida")); i.src = src; });
-  async function achatarComIA(fonte, cor) {
+  // qual IA paga usar: Recraft (padrão) ou OpenAI; a escolha fica salva neste computador
+  let prov = "recraft"; try { prov = localStorage.getItem("twistIAprov") || "recraft"; } catch (e) {}
+  function aplicarProv() {
+    const oa = prov === "openai"; $("iaProv").value = prov; $("gptProv").value = prov;
+    $("iaQ").hidden = !oa; $("gptQ").hidden = !oa; $("bIaRecraftVet").hidden = oa;
+    $("iaAchTxt").textContent = "Redesenha a logo inteira 2D chapada · " + (oa ? "OpenAI" : "Recraft ~US$ 0,04");
+    $("bGpt").textContent = oa ? "✨ Tratar com o GPT Twist Clean" : "✨ Tratar com IA (Recraft)";
+    $("bGpt").title = oa ? "O GPT Twist Clean lê a logo, dá o parecer e desenha a arte 35 × 12 no padrão escolhido" : "A Recraft redesenha a logo em preto chapado no padrão escolhido (A/C: só o nome · B: símbolo + nome); o sistema monta o contato";
+  }
+  for (const id of ["iaProv", "gptProv"]) $(id).addEventListener("change", () => { prov = $(id).value; try { localStorage.setItem("twistIAprov", prov); } catch (e) {} aplicarProv(); });
+  aplicarProv();
+  async function achatarComIA(fonte, cor, extra) {
     let src = fonte; if (Math.min(src.width, src.height) < 256) { const k = 256 / Math.min(src.width, src.height), r = M.novoCanvas(Math.round(src.width * k), Math.round(src.height * k)), g = r.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, r.width, r.height); src = r; }
-    const o = await postar("api/openai", { acao: "achatar", imagem: dataUrl(src, true), cor, qualidade: $("iaQ").value, proporcao: src.width / src.height });
-    gasto({ oa: o.custo || 0.1 });
+    let o;
+    if (prov === "openai") { o = await postar("api/openai", { acao: "achatar", imagem: dataUrl(src, true), cor, qualidade: $("iaQ").value, proporcao: src.width / src.height }); gasto({ oa: o.custo || 0.1 }); }
+    else { o = await postar("api/recraft", Object.assign({ acao: "achatar", imagem: dataUrl(src, true), cor, forca: 0.55 }, extra || {})); gasto({ usd: o.custo || 0.04 }); }
     return carregarImg(o.imagem);
   }
-  async function usarIA(b, cor) {
+  async function usarIA(b, cor, extra) {
     if (!S.orig) { pedirArquivo(); return; }
     ocupado(b, "IA trabalhando… (até 1 min)");
     try {
       preparar();
-      const nova = await achatarComIA(C.fonte, cor);
+      const nova = await achatarComIA(C.fonte, cor, extra);
       if (!S.origCliente) S.origCliente = S.orig;
       S.orig = nova; S.iaGpt = false; S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null; S.ferr = null;
       if (cor !== "cores" && S.modo === "fundo") S.modo = "preta";
@@ -652,6 +664,7 @@
   }
   $("bGpt").addEventListener("click", async () => {
     if (!S.orig) { pedirArquivo(); return; }
+    if (prov !== "openai") { if (S.origCliente) { S.orig = S.origCliente; S.origCliente = null; S.iaGpt = false; C.fonteK = ""; } await usarIA($("bGpt"), "clean", { padrao: $("cPadrao").value, obs: $("cObs").value }); aplicarProv(); return; }
     const b = $("bGpt");
     try {
       preparar(); const base = S.origCliente && S.iaGpt ? S.origCliente : C.fonte;   // de novo: sempre parte da logo do cliente
@@ -679,6 +692,17 @@
     Object.keys(C).forEach(k => C[k] = null); $("bVoltarCliente").hidden = true; $("iaNota").hidden = true; syncControles(); autoPreparar(false);
   });
 
+  $("bIaRecraftVet").addEventListener("click", async () => {
+    if (!C.R) { toast("Suba uma logo primeiro"); return; }
+    const b = $("bIaRecraftVet"); ocupado(b, "vetorizando…");
+    try {
+      const modo = S.modo === "fundo" ? "colorida" : S.modo === "clean" ? "preta" : S.modo, R = renderExport(2000, modo);
+      const o = await postar("api/recraft", { acao: "vetorizar", imagem: dataUrl(R.canvas, false) });
+      if (!o.svg || !/<svg/i.test(o.svg)) throw new Error("não voltou um SVG");
+      gasto({ usd: o.custo || 0.011 }); baixar(new Blob([o.svg], { type: "image/svg+xml" }), `${S.nome} - vetor recraft.svg`); toast("SVG da Recraft baixado");
+    } catch (e) { toast("Recraft: " + e.message); }
+    ocupado(b);
+  });
   syncControles(); notaTamanho();
   window.LogoAI = { S, C, atualizar, abrir }; // para testes
 })();

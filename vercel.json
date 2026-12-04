@@ -1,9 +1,6 @@
 {
   "functions": {
-    "api/openai.js": {
-      "maxDuration": 60
-    },
-    "api/recraft.js": {
+    "api/*.js": {
       "maxDuration": 60
     }
   }

@@ -19,14 +19,39 @@
       { s: "#bNovo", t: "Novo pedido", x: "Limpa tudo para começar outro cliente." },
       { s: "#bTutorial", t: "Pronto!", x: "Sempre que precisar, clique em \"Como usar\" para ver este tutorial de novo." }
     ],
+    // Twist Logo AI: um roteiro por linha (abre o da linha que está selecionada no alto da página)
     melhorar: [
-      { t: "Twist Logo AI", x: "Prepara a logo que o cliente manda (foto, print, JPG ruim, PDF) para serigrafia e impressão UV: tira fundo, sombra e degradê, deixa chapada e lisa." },
-      { s: "#vazio", t: "1. Arraste a logo", x: "Ou clique, ou cole com Ctrl+V. Aceita JPG, PNG, SVG e PDF." },
-      { s: "#linhas", t: "Linha Fitness ou Linha Clean", x: "FITNESS: todos os modos para a logo inteira (preta, colorida, serigrafia, vetor) e o Achatar com IA. CLEAN: só a arte 35 × 12 mm, nos padrões A (nome + contato), B (símbolo + nome + contato) ou C (só o nome), com o GPT Twist Clean e o envio para a Linha Clean." },
-      { s: "#bAuto", t: "2. Preparar automaticamente", x: "O sistema analisa a logo, tira o fundo, apaga sombra e mostra as versões prontas para escolher." },
-      { s: "#modos", t: "3. Escolha o modo", x: "PRETA 2D (padrão), COLORIDA 2D, REMOVER FUNDO, SERIGRAFIA (traço mínimo em mm), LOGO CLEAN (segue a documentação Twist Clean: escolhe a área do produto, mede a logo no tamanho real, retira o texto secundário que não abre, monta as opções fiel, compacta e comercial e mostra o checklist de aprovação), EXTRAIR ELEMENTO (recortar, apagar, endireitar) e VETORIZAR (SVG de verdade)." },
+      { t: "Twist Logo AI · Linha Fitness", x: "Prepara a logo que o cliente manda (foto, print, JPG ruim, PDF) para serigrafia e impressão UV: tira o fundo, a sombra e o degradê e deixa a logo chapada, lisa e no tamanho certo." },
+      { s: "#linhas", t: "Linha Fitness ou Linha Clean", x: "FITNESS (esta): a logo inteira, para garrafas, coqueteleiras e porta whey. CLEAN: a arte pequena de 35 × 12 mm dos rodos e equipamentos de limpeza. Clique em LINHA CLEAN para ver o roteiro de lá." },
+      { s: "#vazio", t: "1. Suba a logo", x: "Arraste a logo aqui, clique para escolher ou cole com Ctrl+V. Aceita JPG, PNG, SVG e PDF.", sempre: true },
+      { s: "#bAuto", t: "2. Preparar automaticamente", x: "O sistema analisa a logo, tira o fundo, apaga sombra e brilho e escolhe o melhor modo sozinho. Ele já roda quando você sobe a logo." },
+      { s: "#modos", t: "3. Modos", x: "PRETA 2D: logo toda preta. COLORIDA 2D: cores chapadas da marca. REMOVER FUNDO: só tira o fundo. SERIGRAFIA: preta, com traço mínimo em mm para não sumir na tela. EXTRAIR ELEMENTO: recorta uma parte da logo. VETORIZAR: mostra o vetor." },
+      { s: "#painel", t: "4. Ajustes", x: "Cor da logo (preta, branca ou outra), quanto tirar de fundo, as cores encontradas (clique no ✕ para apagar uma cor, como sombra ou brilho) e o acabamento (bordas lisas, espessura, limpar sujeira).", sempre: true },
+      { s: "#cardAD", t: "5. Antes e depois", x: "À esquerda a logo do cliente, à direita o resultado. Troque o fundo (xadrez, branco, preto) para conferir as bordas e use o Zoom para ver de perto.", sempre: true },
+      { s: "#wMm", t: "6. Tamanho de saída", x: "Coloque a largura ou a altura em mm do produto e a resolução. O PNG sai com o DPI certo e o PDF no tamanho real.", sempre: true },
+      { s: "#expBotoes", t: "7. Exportar", x: "PNG (fundo transparente), SVG (vetor, sem custo), PDF e Copiar. Em fotolito, cada cor sai num clichê preto separado, lado a lado.", sempre: true },
+      { s: "#bGerador", t: "8. Mandar para o gerador", x: "Leva a logo pronta direto para o Gerador de Mockup, no espaço da logo 1 ou 2. Lá, em cima da logo, você baixa o PNG ou o vetor quando precisar.", sempre: true },
+      { s: "#cardIA", t: "IA (paga, só quando precisar)", x: "Para logo 3D, com relevo, brilho ou foto de fachada: Achatar com IA redesenha a logo inteira 2D chapada (toda preta ou nas cores). Escolha a IA (Recraft ou OpenAI). Só gasta quando você clica, e o gasto do mês aparece no título.", sempre: true },
+      { s: "#bVoltarCliente", t: "Voltar para a logo do cliente", x: "Se a IA mudar alguma letra, este botão volta para a logo original. Sempre confira nome, telefone e @ letra por letra.", sempre: true },
       { s: "#bDesfazer", t: "Desfazer e restaurar", x: "Desfaz o último ajuste (Ctrl+Z) ou volta tudo para a logo original. O original nunca é perdido." },
-      { s: "#bLote", t: "Lote", x: "Várias logos de uma vez: processa todas, mostra o que precisa conferir e baixa tudo num ZIP com os nomes originais." }
+      { s: "#bLote", t: "Lote", x: "Várias logos de uma vez: processa todas, mostra o que precisa conferir, pode usar a IA nas difíceis e baixa tudo num ZIP com os nomes originais." }
+    ],
+    melhorarClean: [
+      { t: "Twist Logo AI · Linha Clean", x: "Monta a arte da Linha Clean no padrão Twist: no máximo 35 × 12 mm, preto 100% chapado, fundo transparente. Confere se a letra fica legível e se nada fecha na serigrafia antes de você aprovar." },
+      { s: "#linhas", t: "Linha Clean", x: "Aqui só aparece o que é da Clean. Para tratar logo de garrafa, coqueteleira ou porta whey, clique em LINHA FITNESS." },
+      { s: "#vazio", t: "1. Suba a logo do cliente", x: "Arraste, clique ou cole com Ctrl+V: cartão de visita, foto da fachada, print do Instagram… Se o nome do arquivo tiver o nome e o telefone (ex.: \"ROMAS CLEAN 22 99968-4141\"), o sistema já preenche os campos. Se a logo estiver em cima de um quadrado colorido, o quadrado sai como fundo.", sempre: true },
+      { s: "#cArea", t: "2. Produto / área", x: "Linha Clean · padrão (35 × 12 mm) é o normal. As outras áreas são para outros produtos.", sempre: true },
+      { s: "#cPadrao", t: "3. Padrão da arte", x: "A · Nome + contato (o normal). B · Símbolo + nome + contato: o símbolo vai à esquerda; só funciona com nome curto. C · Só o nome, ocupando a área toda. O sistema lembra o último que você usou.", sempre: true },
+      { s: "#cObs", t: "4. O que considerar da logo", x: "Escreva o que o cliente quer na arte, por exemplo: \"usar a gota como símbolo, o nome e o WhatsApp; ignorar o slogan\". Essa observação vai para a IA junto com o padrão.", sempre: true },
+      { s: "#cNome", t: "5. Nome", x: "O nome da empresa exatamente como deve sair, com a grafia certa (apóstrofo, acento, maiúsculas). É ele que vai na versão em fonte padrão, e o sistema usa para achar letras que se confundem, como L + i, que na serigrafia vira U.", sempre: true },
+      { s: "#cContRow", t: "6. Contato", x: "Escolha o tipo (WhatsApp, telefone, site, Instagram ou sem contato) e digite o número ou o endereço. O WhatsApp sai com o ícone. O sistema escolhe uma fonte em que o 9 e o 6 não fecham com a tinta.", sempre: true },
+      { s: "#cTextoRow", t: "7. Texto embaixo do nome (opcional)", x: "Uma linha curta, como \"Produtos de Limpeza\". Sai em fonte espaçada; se não couber com letra de 1,5 mm, passa para maiúsculas, e se ainda assim não couber, a opção fica reprovada. Encurte o texto.", sempre: true },
+      { s: "#bLerC", t: "Ler texto da logo", x: "Tenta ler o nome, o telefone, o site e o @ da imagem e preencher os campos. Sempre confira o que ele leu.", sempre: true },
+      { s: "#bGpt", t: "8. Tratar com IA (opcional, pago)", x: "Escolha a IA acima do botão. Recraft (~US$ 0,04): redesenha a logo preta no padrão escolhido e o sistema monta o contato. OpenAI (GPT Twist Clean): lê a logo, dá o parecer (APROVADA, COM AJUSTES ou REPROVADA), preenche os campos e desenha a arte inteira com nome e contato.", sempre: true },
+      { s: "#cOpcoes", t: "9. Opções", x: "O sistema monta as opções do padrão escolhido: com o lettering original do cliente e com o nome na fonte padrão. Em cada uma aparecem a menor letra em mm, o espaço entre letras e os avisos. Marque \"vai para a Linha Clean\" nas que você quer mandar; a recomendada já vem marcada.", sempre: true },
+      { s: "#cCheck", t: "10. Checklist de aprovação", x: "Letra de no mínimo 1,5 mm, espaço entre letras de 0,35 mm, letras que se confundem, miolos (vazados) e aberturas que fecham com a tinta (marcadas em vermelho no resultado). Só aprove com tudo verde ou depois de conferir os avisos.", sempre: true },
+      { s: "#bEnviarClean", t: "11. Enviar para a Linha Clean", x: "Leva as opções marcadas para a página da Linha Clean, que coloca a logo em todas as marcações e gera o PDF do espelho. Se preferir, baixe o PNG, o SVG ou o PDF da opção em Exportar.", sempre: true },
+      { s: "#bVoltarCliente", t: "Voltar para a logo do cliente", x: "Se a IA mudou alguma letra ou número, este botão volta para a logo original.", sempre: true }
     ],
     clean: [
       { t: "Linha Clean", x: "Aqui é só subir a logo: ela fica preta e entra sozinha em todas as marcações de 45 × 12 mm. Logo de cartão, fachada ou com texto pequeno: prepare no Twist Logo AI (LOGO CLEAN) e ela chega aqui com as opções." },
@@ -89,7 +114,8 @@
   let i = 0, veu, foco, caixa, lista;
   function visivel(el){ if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
   function abrir(){
-    lista = PASSOS[pagina].filter(p => !p.s || visivel(document.querySelector(p.s)));
+    const chave = pagina === "melhorar" && document.querySelector('#linhas .on[data-l="clean"]') ? "melhorarClean" : pagina;
+    lista = PASSOS[chave].filter(p => !p.s || p.sempre || visivel(document.querySelector(p.s)));
     i = 0;
     veu = document.createElement("div"); veu.className = "tt-veu";
     foco = document.createElement("div"); foco.className = "tt-foco";
@@ -106,7 +132,7 @@
   function tecla(e){ if (e.key === "Escape") fechar(); else if (e.key === "ArrowRight") ir(1); else if (e.key === "ArrowLeft") ir(-1); }
   function ir(d){ i += d; if (i >= lista.length) return fechar(); if (i < 0) i = 0; mostrar(); }
   function mostrar(){
-    const p = lista[i], el = p.s && document.querySelector(p.s);
+    const p = lista[i], el0 = p.s && document.querySelector(p.s), el = visivel(el0) ? el0 : null;
     caixa.innerHTML = `<h4>${p.t}</h4><p>${p.x}</p><div class="tt-rod"><span class="tt-n">${i+1} de ${lista.length}</span>`
       + (i < lista.length - 1 ? '<button class="tt-pular">Pular</button>' : '')
       + (i > 0 ? '<button class="tt-volta">Voltar</button>' : '')

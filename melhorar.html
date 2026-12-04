@@ -250,6 +250,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <p class="note" style="margin:4px 0 0">Padrão Clean: no máximo 35 × 12 mm. A: nome + texto curto opcional + contato · B: símbolo à esquerda, nome e contato à direita · C: só o nome. Slogan e texto miúdo saem.</p>
       <div class="row" style="gap:6px;margin-top:6px"><button class="btn mini" id="bLerC">Ler texto da logo</button><span class="note" id="lerC" style="margin:0"></span></div>
       <div class="gptbox">
+        <label class="note" style="display:flex;align-items:center;gap:6px;margin:0 0 6px">IA usada <select id="gptProv" style="width:auto;min-height:30px;font-size:13px"><option value="recraft">Recraft · ~US$ 0,04</option><option value="openai">OpenAI (GPT Twist Clean)</option></select></label>
         <div class="row" style="gap:6px;align-items:center"><button class="btn" id="bGpt" title="O GPT Twist Clean (as mesmas instruções do GPT do ChatGPT) lê a logo, dá o parecer e desenha a arte 35 × 12 em preto chapado">✨ Tratar com o GPT Twist Clean</button>
           <select id="gptQ" title="Qualidade do desenho (custo aproximado por logo)" style="min-height:34px"><option value="low">rápida · ~US$ 0,05</option><option value="medium" selected>normal · ~US$ 0,10</option><option value="high">caprichada · ~US$ 0,30</option></select></div>
         <div class="note" id="gptGasto" style="margin:4px 0 0"></div>
@@ -295,7 +296,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <label>Margem (mm)<input type="number" id="mgMm" min="0" step="0.5" value="0"></label>
     </div>
     <p class="note" id="tamNota"></p>
-    <div class="exp">
+    <div class="exp" id="expBotoes">
       <button class="btn pri" id="bPng">PNG</button>
       <button class="btn" id="bSvg">SVG vetor</button>
       <button class="btn" id="bPdf">PDF vetor</button>
@@ -317,7 +318,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   </div>
 
   <div>
-    <div class="card">
+    <div class="card" id="cardAD">
       <h2>Antes e depois <small id="st"></small></h2>
       <div class="row" style="margin-bottom:8px;gap:6px"><span class="note" style="margin:0">Fundo:</span>
         <div class="seg2" id="fundoPv" style="grid-template-columns:repeat(4,auto)"><button data-f="" class="on">Xadrez</button><button data-f="branco">Branco</button><button data-f="escuro">Preto</button><button data-f="cor">Cor…</button></div>
@@ -331,11 +332,12 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
     </div>
     <div class="card ia" id="cardIA" style="margin-top:12px">
       <h2>Inteligência artificial <small id="iaGasto"></small></h2>
+      <label class="note" style="display:flex;align-items:center;gap:6px;margin:0 0 6px">IA usada <select id="iaProv" style="width:auto;min-height:30px;font-size:13px"><option value="recraft">Recraft</option><option value="openai">OpenAI (GPT)</option></select></label>
       <p class="note" style="margin-top:0">Só gasta crédito quando você clica. Use quando o tratamento grátis não resolver (logo 3D, com relevo, brilho, foto de fachada).</p>
       <div class="iagrid">
         <div class="iabox">
           <b>Achatar 3D com IA</b>
-          <span>Redesenha a logo inteira 2D chapada · OpenAI</span>
+          <span id="iaAchTxt">Redesenha a logo inteira 2D chapada</span>
           <div class="row" style="gap:6px;margin-top:6px">
             <select id="iaCor" style="width:auto;min-height:34px;font-size:13px"><option value="preta">Toda preta</option><option value="cores">Cores da marca</option></select>
             <select id="iaQ" title="Qualidade do desenho (custo aproximado por logo)" style="width:auto;min-height:34px;font-size:13px"><option value="low">rápida · ~US$ 0,05</option><option value="medium" selected>normal · ~US$ 0,10</option><option value="high">caprichada · ~US$ 0,30</option></select>
@@ -345,6 +347,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
         <div class="iabox">
           <b>Vetor</b>
           <span>O SVG sai pelo próprio sistema, sem custo: em Exportar, clique em SVG (ou PDF).</span>
+          <button class="btn mini" id="bIaRecraftVet" style="margin-top:8px">Vetorizar na Recraft · ~US$ 0,01</button>
         </div>
       </div>
     </div>

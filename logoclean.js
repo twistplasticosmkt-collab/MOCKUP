@@ -261,7 +261,7 @@
       const obs = (n.menorMm != null ? `menor letra: ${LC.fmm(n.menorMm)} mm` : "sem texto") + (e.espMm != null ? ` · espaço entre letras: ${LC.fmm(e.espMm)} mm` : "") + (e.aberto ? " (aberto pelo sistema)" : "") + (e.riscos && e.riscos.length ? (e.riscoOk ? ` · ${e.riscos.map(r => r.txt.split(" (")[0]).join(", ")} espaçado` : ` · confira ${e.riscos.map(r => r.txt).join(", ")}`) : "") + (e.riscosTx && e.riscosTx.length ? ` · texto: ${e.riscosTx.map(r => r.txt.split(" (")[0]).join(", ")} espaçado` : "");
       const pts = [], ab = tipo === "original" ? 0 : LC.aberturas(c, mmPx(c), null, pts);
       vs.push(Object.assign({ id, nome, tipo, c, obs, ruim: n.ruim || apertado, apertado, menorMm: n.menorMm, vazados: n.vaz, aberturas: ab, pontosAb: pts }, e)); };
-    if (o.gpt) add("orig", "Proposta do GPT Twist Clean", "gpt", base); else add("orig", "Logo do cliente", "original", base);
+    if (o.gpt) add("orig", "Proposta do GPT Twist Clean", "gpt", base); else add("orig", o.ia ? "Logo redesenhada pela IA" : "Logo do cliente", "original", base);
     // PADRÃO CLEAN (35 × 12 mm): só o nome + uma linha de contato; símbolo, slogan e texto miúdo saem
     const area0 = o.area || { w: LC.MM_W, h: LC.MM_H }, nomeTxt = (o.nome || "").trim(), riscos = LC.paresRisco(nomeTxt);
     const tipoC = o.tipo || "zap", valC = o.contato != null ? o.contato : o.tel, txtApoio = (o.texto || "").trim(), fontes = LC.fontesDisp();
