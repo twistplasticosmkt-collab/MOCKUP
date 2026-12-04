@@ -22,15 +22,16 @@
     melhorar: [
       { t: "Twist Logo AI", x: "Prepara a logo que o cliente manda (foto, print, JPG ruim, PDF) para serigrafia e impressão UV: tira fundo, sombra e degradê, deixa chapada e lisa." },
       { s: "#vazio", t: "1. Arraste a logo", x: "Ou clique, ou cole com Ctrl+V. Aceita JPG, PNG, SVG e PDF." },
+      { s: "#linhas", t: "Linha Fitness ou Linha Clean", x: "FITNESS: todos os modos para a logo inteira (preta, colorida, serigrafia, vetor) e o Achatar com IA. CLEAN: só a arte 35 × 12 mm, nos padrões A (nome + contato), B (símbolo + nome + contato) ou C (só o nome), com o GPT Twist Clean e o envio para a Linha Clean." },
       { s: "#bAuto", t: "2. Preparar automaticamente", x: "O sistema analisa a logo, tira o fundo, apaga sombra e mostra as versões prontas para escolher." },
-      { s: "#modos", t: "3. Escolha o modo", x: "PRETA 2D (padrão), COLORIDA 2D, REMOVER FUNDO, SERIGRAFIA (traço mínimo em mm), EXTRAIR ELEMENTO (recortar, apagar, endireitar) e VETORIZAR (SVG de verdade)." },
+      { s: "#modos", t: "3. Escolha o modo", x: "PRETA 2D (padrão), COLORIDA 2D, REMOVER FUNDO, SERIGRAFIA (traço mínimo em mm), LOGO CLEAN (segue a documentação Twist Clean: escolhe a área do produto, mede a logo no tamanho real, retira o texto secundário que não abre, monta as opções fiel, compacta e comercial e mostra o checklist de aprovação), EXTRAIR ELEMENTO (recortar, apagar, endireitar) e VETORIZAR (SVG de verdade)." },
       { s: "#bDesfazer", t: "Desfazer e restaurar", x: "Desfaz o último ajuste (Ctrl+Z) ou volta tudo para a logo original. O original nunca é perdido." },
       { s: "#bLote", t: "Lote", x: "Várias logos de uma vez: processa todas, mostra o que precisa conferir e baixa tudo num ZIP com os nomes originais." }
     ],
     clean: [
-      { t: "Linha Clean", x: "Aqui é só subir a logo (pode ser foto do cartão de visita ou da fachada): ela é tratada, fica preta e entra sozinha em todas as marcações de 45 × 12 mm. Se algum texto ficar menor que 1,5 mm, o sistema monta outras opções com a fonte padrão." },
+      { t: "Linha Clean", x: "Aqui é só subir a logo: ela fica preta e entra sozinha em todas as marcações de 45 × 12 mm. Logo de cartão, fachada ou com texto pequeno: prepare no Twist Logo AI (LOGO CLEAN) e ela chega aqui com as opções." },
       { s: "#cliente", t: "Cliente", x: "O nome sai na página e no nome do PDF." },
-      { s: "#drop", t: "Logo", x: "Arraste, clique para escolher ou cole com Ctrl+V. Em cartão ou fachada, arraste um retângulo em volta da logo e clique em Usar só esta área." },
+      { s: "#drop", t: "Logo", x: "Arraste, clique para escolher ou cole com Ctrl+V. Se o texto ficar pequeno demais, o sistema avisa e leva a logo para o Twist Logo AI." },
       { s: "#tam", t: "Tamanho", x: "100% ocupa o máximo da marcação. A medida real em mm aparece logo abaixo." },
       { s: "#gerar", t: "Baixar PDF", x: "Gera o espelho \"Espelho layout clean cliente data\"." }
     ],

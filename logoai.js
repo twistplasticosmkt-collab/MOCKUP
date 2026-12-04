@@ -17,17 +17,50 @@
     $("st").textContent = "abrindo…";
     try {
       const c = await M.lerArquivo(f);
-      S.origCliente = null; $("bVoltarCliente").hidden = true; $("iaNota").hidden = true;
-      $("cNome").value = ""; $("cTel").value = ""; $("cTexto").value = ""; C.lido = null; $("lerC").textContent = ""; C.cleanLido = false; C.clean = null;
+      S.origCliente = null; S.iaGpt = false; $("bVoltarCliente").hidden = true; $("iaNota").hidden = true; $("gptParecer").hidden = true;
+      $("cNome").value = ""; delete $("cNome").dataset.auto; $("cTel").value = ""; $("cTexto").value = ""; C.lido = null; $("lerC").textContent = ""; C.cleanLido = false; C.clean = null;
       S.orig = c; S.nome = (f.name || "logo").replace(/\.[^.]+$/, "") || "logo";
       S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null; S.hist = []; S.cfg = Object.assign(PADRAO(), { corUnica: S.cfg.corUnica }); S.ferr = null;
       Object.keys(C).forEach(k => C[k] = null);
+      S.painel = null; if (S.linha === "clean") usarPainel();
       $("vazio").hidden = true; $("lote").hidden = true; $("editor").hidden = false;
       $("nomeArq").textContent = f.name || "logo colada";
       syncControles(); S.atual = foto(); S.inicial = S.atual;
       await autoPreparar(false);
     } catch (e) { toast("Não consegui abrir: " + e.message); $("st").textContent = ""; }
   }
+  /* logo em cima de um painel de cor (quadrado rosa, placa, adesivo): o painel é fundo, não logo.
+     Acha a maior mancha de uma cor só que ocupa boa parte da imagem, tem forma de retângulo e tem coisa dentro;
+     corta a imagem por dentro dela, aí a cor do painel vira a borda e sai como fundo. */
+  function acharPainel(img) {
+    const k = Math.min(1, 320 / Math.max(img.width, img.height)), W = Math.max(8, Math.round(img.width * k)), H = Math.max(8, Math.round(img.height * k)), t = M.novoCanvas(W, H), g = t.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, N = W * H;
+    // cor mais comum (agrupada) que não seja branco/quase branco nem transparente
+    const conta = new Map(); for (let p = 0; p < N; p++) { const r = d[p * 4], gg = d[p * 4 + 1], b = d[p * 4 + 2]; if (Math.min(r, gg, b) > 225) continue; const q = (r >> 4) << 8 | (gg >> 4) << 4 | (b >> 4); conta.set(q, (conta.get(q) || 0) + 1); }
+    let melhor = -1, n0 = 0; conta.forEach((v, q) => { if (v > n0) { n0 = v; melhor = q; } }); if (melhor < 0 || n0 < N * 0.12) return null;
+    let sr = 0, sg = 0, sb = 0, sn = 0; for (let p = 0; p < N; p++) { const q = (d[p * 4] >> 4) << 8 | (d[p * 4 + 1] >> 4) << 4 | (d[p * 4 + 2] >> 4); if (q === melhor) { sr += d[p * 4]; sg += d[p * 4 + 1]; sb += d[p * 4 + 2]; sn++; } }
+    const cr = sr / sn, cg = sg / sn, cb = sb / sn, m = new Uint8Array(N);
+    for (let p = 0; p < N; p++) { const dr = d[p * 4] - cr, dg = d[p * 4 + 1] - cg, db = d[p * 4 + 2] - cb; m[p] = dr * dr + dg * dg + db * db < 45 * 45 ? 1 : 0; }
+    // maior mancha ligada dessa cor
+    const lab = new Int32Array(N).fill(-1), f = new Int32Array(N); let best = null;
+    for (let p0 = 0; p0 < N; p0++) { if (!m[p0] || lab[p0] >= 0) continue; let h = 0, e = 0, x0 = W, y0 = H, x1 = 0, y1 = 0; f[e++] = p0; lab[p0] = p0;
+      while (h < e) { const p = f[h++], x = p % W, y = (p - x) / W; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) { if (q < 0 || q >= N || !m[q] || lab[q] >= 0) continue; lab[q] = p0; f[e++] = q; } }
+      if (!best || e > best.n) best = { id: p0, n: e, x0, y0, x1, y1 }; }
+    if (!best) return null;
+    const bw = best.x1 - best.x0 + 1, bh = best.y1 - best.y0 + 1, area = bw * bh;
+    if (area < N * 0.22 || bw < W * 0.35 || bh < H * 0.25) return null;
+    // mancha + buracos dentro dela: tem que encher o retângulo (painel) e os buracos têm que ser a logo (3% a 70%)
+    let fora = 0; const vis = new Uint8Array(N); const fila = [];
+    for (let y = best.y0; y <= best.y1; y++) for (let x = best.x0; x <= best.x1; x++) if ((x === best.x0 || x === best.x1 || y === best.y0 || y === best.y1) && lab[y * W + x] !== best.id) { vis[y * W + x] = 1; fila.push(y * W + x); }
+    while (fila.length) { const p = fila.pop(), x = p % W, y = (p - x) / W; fora++;
+      for (const [xx, yy] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) { if (xx < best.x0 || xx > best.x1 || yy < best.y0 || yy > best.y1) continue; const q = yy * W + xx; if (vis[q] || lab[q] === best.id) continue; vis[q] = 1; fila.push(q); } }
+    const cheio = (area - fora) / area, dentro = (area - fora - best.n) / area;
+    if (cheio < 0.88 || dentro < 0.03 || dentro > 0.7) return null;
+    const ins = Math.max(2, Math.round(Math.min(bw, bh) * 0.03));
+    return { corte: [(best.x0 + ins) / k, (best.y0 + ins) / k, (bw - 2 * ins) / k, (bh - 2 * ins) / k], cor: `rgb(${cr | 0},${cg | 0},${cb | 0})` };
+  }
+  function usarPainel() { if (!S.orig || S.ed.corte) return false; const p = acharPainel(S.orig); if (!p) return false; S.ed = Object.assign({}, S.ed, { corte: p.corte }); S.painel = p; return true; }
   const pedirArquivo = () => $("arq").click();
   $("vazio").addEventListener("click", pedirArquivo);
   $("bTrocar").addEventListener("click", pedirArquivo);
@@ -71,7 +104,7 @@
   $("linhas").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b || b.dataset.l === S.linha) return;
     S.linha = b.dataset.l; try { localStorage.setItem("twistLogoLinha", S.linha); } catch (er) {}
-    if (S.linha === "fitness") S.modo = "preta";
+    if (S.linha === "fitness") S.modo = "preta"; else if (usarPainel()) { S.palEd = null; C.A = null; }
     syncControles(); if (S.orig) agendar(true);
   });
   function syncControles() {
@@ -217,6 +250,7 @@
     const A = C.A, inf = A.info, pal = C.pal, ul = $("diag"); ul.innerHTML = "";
     const li = (t, av) => { const e = document.createElement("li"); e.textContent = t; if (av) e.className = "av"; ul.append(e); };
     li(inf.fundo === "transparente" ? "A imagem já veio sem fundo." : `Fundo ${inf.fundo}: removido.`);
+    if (S.painel) li("A logo estava em cima de um painel de cor: o painel foi tratado como fundo e saiu.", true);
     if (inf.conteudo) li(inf.baixaRes ? `Resolução baixa (${inf.ladoOrig} px): a logo foi ampliada e as bordas redesenhadas lisas.` : `Resolução boa (${inf.ladoOrig} px).`);
     const ativas = pal.filter(p => !p.fora && p.motivo !== "degradê").length;
     li(`${ativas} cor${ativas > 1 ? "es" : ""} na logo` + (pal.some(p => p.motivo === "degradê") ? ", degradê transformado em cor chapada." : "."));
@@ -224,7 +258,7 @@
     if (somb) li(`Sombra ou brilho encontrado e apagado (${somb} cor${somb > 1 ? "es" : ""}). Se fizer parte da logo, clique em ↺ na paleta.`, true);
     if (resto) li("Restos do fundo apagados.");
     for (const a of inf.avisos) li(a, true);
-    li("Nenhuma letra é redesenhada por IA: o sistema só limpa e alisa as bordas. Confira nomes, telefones e @ no resultado antes de mandar.");
+    li(S.origCliente ? "Esta arte foi redesenhada por IA: confira letra por letra o nome, os números e o @ com a logo do cliente antes de mandar." : "Nenhuma letra é redesenhada por IA: o sistema só limpa e alisa as bordas. Confira nomes, telefones e @ no resultado antes de mandar.", !!S.origCliente);
     // candidatos
     const cs = $("cands"); cs.innerHTML = "";
     for (const m of ["preta", "colorida", "fundo"]) {
@@ -339,7 +373,7 @@
       const tx = document.createElement("div"); const b = document.createElement("b"); b.textContent = it.f.name || it.nome; const sp = document.createElement("span"); sp.textContent = it.status; sp.className = it.classe; tx.append(b, sp);
       const ac = document.createElement("div"); ac.className = "row";
       if (it.saidas.length) { const bv = document.createElement("button"); bv.className = "btn mini"; bv.textContent = "Revisar"; bv.addEventListener("click", () => revisar(i)); ac.append(bv); }
-      if (it.feito && !it.ia) { const bi = document.createElement("button"); bi.className = "btn mini"; bi.textContent = "✨ IA"; bi.title = "Tratar esta logo com a IA da Recraft (~US$ 0,04)"; bi.addEventListener("click", () => iaNoItem(i)); ac.append(bi); }
+      if (it.feito && !it.ia) { const bi = document.createElement("button"); bi.className = "btn mini"; bi.textContent = "✨ IA"; bi.title = "Tratar esta logo com a IA da OpenAI (~US$ 0,10)"; bi.addEventListener("click", () => iaNoItem(i)); ac.append(bi); }
       const bx = document.createElement("button"); bx.className = "btn mini"; bx.textContent = "✕"; bx.title = "Tirar do lote"; bx.addEventListener("click", () => { L.itens.splice(i, 1); loteDesenhar(); }); ac.append(bx);
       r.append(th, tx, ac); el.append(r);
     });
@@ -428,8 +462,9 @@
   }
   $("cArea").addEventListener("change", () => { $("cOutro").hidden = $("cArea").value !== "outro"; C.clean = null; if (S.modo === "clean") montarClean(); });
   for (const id of ["cW", "cH"]) $(id).addEventListener("input", () => { clearTimeout(tmrC); tmrC = setTimeout(() => { C.clean = null; if (S.modo === "clean") montarClean(); }, 350); });
+  $("bPainel").addEventListener("click", () => { S.ed = Object.assign({}, S.ed, { corte: null }); S.painel = null; S.palEd = null; C.clean = null; agendar(true); });
   function montarClean() {
-    const area = areaClean(), av = $("cAviso");
+    const area = areaClean(), av = $("cAviso"); $("cPainel").hidden = !S.painel;
     $("bEnviarClean").hidden = !area || area.id !== "rodos"; $("cEnvNota").hidden = !area || area.id === "rodos";
     if (!area) { av.className = "aviso mal"; av.textContent = "Qual é a largura e a altura máximas da área de impressão? Preencha para o sistema medir a logo no tamanho real."; $("cOpcoes").innerHTML = ""; $("cCheck").innerHTML = ""; return; }
     // 1º passo: logo preta; 2º: mede traço fino na largura real que ela vai ter na área
@@ -438,7 +473,7 @@
     const R = M.renderizar(C.A, C.pal, Object.assign(cfgRender(1600), { modo: "serigrafia", larguraMm: larg, minMm: S.cfg.minMm || 0.4, engrossar: false }));
     const base = LC.aparar(R.canvas); if (!base) return;
     const ant = C.clean, mmPx = c => LC.mmPorPx(c, 1, area);
-    const r = LC.opcoes(base, { mmPx, area, nome: $("cNome").value, tipo: $("cTipo").value, contato: $("cTel").value, texto: $("cTexto").value });
+    const r = LC.opcoes(base, { mmPx, area, nome: $("cNome").value, tipo: $("cTipo").value, contato: $("cTel").value, texto: $("cTexto").value, gpt: !!S.iaGpt, padrao: $("cPadrao").value });
     r.finos = (R.nFinos || 0) / (R.OW * R.OH); r.area = area; r.base = base;
     r.versoes.forEach(v => { const a = ant && ant.versoes.find(o => o.id === v.id && o.mexido); v.incluir = a ? a.incluir : !!v.recomendada; if (a) v.mexido = true; });
     const selAnt = ant ? ant.versoes[ant.sel] : null, i = selAnt ? r.versoes.findIndex(v => v.id === selAnt.id) : -1;
@@ -497,13 +532,18 @@
     const sug = t === "site" ? o.site : t === "insta" ? o.insta : t === "nenhum" ? "" : o.tel; if (sug != null && (!$("cTel").value || $("cTel").dataset.auto)) { $("cTel").value = sug || ""; $("cTel").dataset.auto = "1"; }
     if (S.modo === "clean") montarClean(); });
   $("cTel").addEventListener("input", () => { delete $("cTel").dataset.auto; });
+  $("cNome").addEventListener("input", () => { delete $("cNome").dataset.auto; });
+  function verPadrao() { const c = $("cPadrao").value === "C"; $("cContRow").hidden = c; $("cTextoRow").hidden = c; }
+  $("cPadrao").addEventListener("change", () => { verPadrao(); try { localStorage.setItem("twistCleanPadrao", $("cPadrao").value); } catch (e) {} if (S.modo === "clean") montarClean(); });
+  try { const pp = localStorage.getItem("twistCleanPadrao"); if (pp) $("cPadrao").value = pp; } catch (e) {} verPadrao();
   let tmrC; for (const id of ["cNome", "cTel", "cTexto"]) $(id).addEventListener("input", () => { clearTimeout(tmrC); tmrC = setTimeout(() => { if (S.modo === "clean") montarClean(); }, 350); });
   // nome e telefone pelo nome do arquivo (ex.: "ROMAS_CLEAN__2299968-4141.jpeg" ou "ROMA'S CLEAN (22)99968-4141")
   function doArquivo() {
     const n = (S.nome || "").replace(/[_]+/g, " "), m = n.match(/\(?\d{2}\)?\s*9?\s?\d{4}[\s.-]?\d{4}/);
     if (m && !$("cTel").value && ($("cTipo").value === "zap" || $("cTipo").value === "tel")) { const d = m[0].replace(/\D/g, ""); $("cTel").value = d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : m[0]; $("cTel").dataset.auto = "1"; }
     let nome = n.replace(m ? m[0] : "", " ").replace(/\b(logo|logomarca|img|image|imagem|whats?app|zap|final|cópia|copia)\b/gi, " ").replace(/[()\-]+/g, " ").replace(/\s+/g, " ").trim();
-    if (nome && !/^\d+$/.test(nome) && !$("cNome").value) { if (nome === nome.toUpperCase()) nome = nome.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()); $("cNome").value = nome; }
+    const arroba = nome.match(/@[\w.]+/); if (arroba) { C.lido = Object.assign(C.lido || {}, { insta: arroba[0] }); nome = nome.replace(arroba[0], " ").replace(/\s+/g, " ").trim(); }
+    if (nome && !/^\d+$/.test(nome) && !$("cNome").value) { if (nome === nome.toUpperCase()) nome = nome.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()); $("cNome").value = nome; $("cNome").dataset.auto = "1"; }
     if (m || nome) $("lerC").textContent = "nome/telefone tirados do nome do arquivo · confira";
   }
   async function lerClean(auto) {
@@ -516,13 +556,14 @@
     } catch (e) { st.textContent = $("cNome").value || $("cTel").value ? "nome/contato tirados do nome do arquivo · confira" : "não consegui ler (" + e.message + "): digite o nome e o contato"; }
   }
   $("bLerC").addEventListener("click", () => lerClean(false));
-  $("bEnviarClean").addEventListener("click", () => {
-    if (!C.clean) return; const todas = C.clean.versoes; if (!todas.some(v => v.incluir)) todas[C.clean.sel].incluir = true;
+  $("bEnviarClean").addEventListener("click", async () => {
+    if (!C.clean) { toast("Espere a logo terminar de carregar"); return; } const todas = C.clean.versoes; if (!todas.some(v => v.incluir)) todas[C.clean.sel].incluir = true;
     // só as opções marcadas, com no máx. 1600 px (o envio entre páginas tem limite de espaço no navegador)
     const vs = todas.filter(v => v.incluir).map(v => { const k = Math.min(1, 1600 / Math.max(v.c.width, v.c.height)); if (k >= 1) return v; const c = M.novoCanvas(Math.round(v.c.width * k), Math.round(v.c.height * k)), g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(v.c, 0, 0, c.width, c.height); return Object.assign({}, v, { c }); });
     for (const k of ["twistLogoParaAI", "twistLogoParaGerador", "twistCleanEnvio"]) try { localStorage.removeItem(k); } catch (e) {}
-    if (!LC.enviar(vs, { cliente: S.clienteClean || "" })) { toast("Não consegui enviar: logo grande demais para passar entre as páginas"); return; }
-    location.href = "clean.html";
+    $("bEnviarClean").disabled = true; const ok = await LC.enviar(vs, { cliente: S.clienteClean || "" }); $("bEnviarClean").disabled = false;
+    if (!ok) { toast("O navegador não deixou passar a logo para a Linha Clean: baixe o PNG e arraste na página da Linha Clean"); return; }
+    location.href = "clean.html?de=ai";
   });
   // chegou da Linha Clean (ou link com ?modo=clean)
   (async () => {
@@ -537,16 +578,18 @@
     }
   })();
 
-  /* ---------------- IA paga (Recraft) ---------------- */
+  /* ---------------- IA paga (OpenAI) ---------------- */
   const mesAtual = () => new Date().toISOString().slice(0, 7);
   function gasto(add) {
     let g = {}; try { g = JSON.parse(localStorage.getItem("twistIAgasto") || "{}"); } catch (e) {}
     if (g.mes !== mesAtual()) g = { mes: mesAtual(), usd: 0, vz: 0, n: 0 };
-    if (add) { g.usd += add.usd || 0; g.vz += add.vz || 0; g.n++; try { localStorage.setItem("twistIAgasto", JSON.stringify(g)); } catch (e) {} }
-    $("iaGasto").textContent = `· este mês neste computador: US$ ${g.usd.toFixed(2).replace(".", ",")} na Recraft`;
+    g.oa = g.oa || 0;
+    if (add) { g.usd += add.usd || 0; g.vz += add.vz || 0; g.oa += add.oa || 0; g.n++; try { localStorage.setItem("twistIAgasto", JSON.stringify(g)); } catch (e) {} }
+    const f = v => v.toFixed(2).replace(".", ",");
+    $("iaGasto").textContent = `· este mês neste computador: ~US$ ${f(g.oa)} na OpenAI` + (g.usd ? ` · US$ ${f(g.usd)} na Recraft` : "");
+    $("gptGasto").textContent = `Este mês neste computador: ~US$ ${f(g.oa)} no GPT (valor estimado; o real fica no painel da OpenAI).`;
   }
   gasto();
-  $("iaForca").addEventListener("input", () => $("oIaForca").textContent = (+$("iaForca").value).toFixed(2).replace(".", ","));
   function dataUrl(canvas, fundoBranco) {
     let c = canvas;
     if (fundoBranco) { c = M.novoCanvas(canvas.width, canvas.height); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(canvas, 0, 0); }
@@ -566,8 +609,8 @@
   const carregarImg = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => { const c = M.novoCanvas(i.naturalWidth, i.naturalHeight); c.getContext("2d").drawImage(i, 0, 0); ok(c); }; i.onerror = () => erro(new Error("imagem inválida")); i.src = src; });
   async function achatarComIA(fonte, cor) {
     let src = fonte; if (Math.min(src.width, src.height) < 256) { const k = 256 / Math.min(src.width, src.height), r = M.novoCanvas(Math.round(src.width * k), Math.round(src.height * k)), g = r.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, r.width, r.height); src = r; }
-    const o = await postar("api/recraft", { acao: "achatar", imagem: dataUrl(src, true), cor, forca: +$("iaForca").value });
-    gasto({ usd: o.custo || 0.04 });
+    const o = await postar("api/openai", { acao: "achatar", imagem: dataUrl(src, true), cor, qualidade: $("iaQ").value, proporcao: src.width / src.height });
+    gasto({ oa: o.custo || 0.1 });
     return carregarImg(o.imagem);
   }
   async function usarIA(b, cor) {
@@ -577,39 +620,64 @@
       preparar();
       const nova = await achatarComIA(C.fonte, cor);
       if (!S.origCliente) S.origCliente = S.orig;
-      S.orig = nova; S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null; S.ferr = null;
+      S.orig = nova; S.iaGpt = false; S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null; S.ferr = null;
       if (cor !== "cores" && S.modo === "fundo") S.modo = "preta";
       Object.keys(C).forEach(k => C[k] = null);
       $("bVoltarCliente").hidden = false; $("iaNota").hidden = false;
-      $("iaNota").textContent = "A IA redesenhou a logo. Confira letra por letra com a logo do cliente antes de usar: ela pode mudar fonte ou trocar letra. Se não ficar boa, mexa na Força e tente de novo, ou volte para a logo do cliente.";
+      $("iaNota").textContent = "A IA redesenhou a logo. Confira letra por letra com a logo do cliente antes de usar: ela pode mudar fonte ou trocar letra. Se não ficar boa, tente de novo (ou na qualidade caprichada), ou volte para a logo do cliente.";
       const modoAntes = S.modo; syncControles(); await autoPreparar(false); if (modoAntes === "clean") { S.modo = "clean"; syncControles(); atualizar(); }
       toast("Pronto! Confira as letras.");
     } catch (e) { toast("IA: " + e.message); }
     ocupado(b);
   }
   $("bIaAchatar").addEventListener("click", () => usarIA($("bIaAchatar"), $("iaCor").value));
-  $("bIaClean").addEventListener("click", () => usarIA($("bIaClean"), "clean"));
+  /* ---------- GPT Twist Clean (OpenAI): lê a logo, dá o parecer e desenha a arte ---------- */
+  const esc = t => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function mostrarParecer(p) {
+    const el = $("gptParecer"), cl = p.classificacao || "", tipo = /REPROV/.test(cl) ? "rep" : /AJUSTE/.test(cl) ? "aj" : "ok";
+    const it = (r, v) => v && (Array.isArray(v) ? v.length : String(v).trim()) ? `<li><b>${r}:</b> ${esc(Array.isArray(v) ? v.join(", ") : v)}</li>` : "";
+    el.innerHTML = `<span class="selo ${tipo}">${esc(cl || "PARECER")}</span><div>${esc(p.observacoes)}</div><ul>` +
+      it("Nome", p.nome) + it("Símbolo", p.simbolo ? p.simbolo + (p.simbolo_cabe ? " (cabe)" : " (não cabe em 12 × 35 mm)") : "") + it("Slogan", p.slogan) + it("WhatsApp", p.whatsapp) + it("Telefone", p.telefone) +
+      it("Instagram", p.instagram) + it("Site", p.site) + it("Sai da arte", p.remover) + it("Não deu para ler", p.ilegivel) + `</ul>`;
+    el.hidden = false;
+  }
+  function preencherDoParecer(p) {
+    const ileg = (p.ilegivel || []).join(" ").toLowerCase();
+    if (p.nome && (!$("cNome").value || $("cNome").dataset.auto) && !ileg.includes(p.nome.toLowerCase())) { $("cNome").value = p.nome; delete $("cNome").dataset.auto; }
+    if (!$("cTel").value || $("cTel").dataset.auto) {
+      const op = [["zap", p.whatsapp], ["tel", p.telefone], ["insta", p.instagram], ["site", p.site]].find(([, v]) => v && v.trim());
+      if (op) { $("cTipo").value = op[0]; $("cTel").value = op[1].trim(); $("cTel").dataset.auto = "1"; $("cTel").disabled = false; }
+    }
+    C.lido = Object.assign(C.lido || {}, { tel: p.whatsapp || p.telefone || "", insta: p.instagram || "", site: p.site || "", nome: p.nome || "" });
+  }
+  $("bGpt").addEventListener("click", async () => {
+    if (!S.orig) { pedirArquivo(); return; }
+    const b = $("bGpt");
+    try {
+      preparar(); const base = S.origCliente && S.iaGpt ? S.origCliente : C.fonte;   // de novo: sempre parte da logo do cliente
+      let src = base; const k = Math.min(1, 1536 / Math.max(src.width, src.height)); if (k < 1) { const r = M.novoCanvas(Math.round(src.width * k), Math.round(src.height * k)), g = r.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, r.width, r.height); src = r; }
+      const img = dataUrl(src, true);
+      ocupado(b, "GPT lendo a logo…");
+      const a = await postar("api/openai", { acao: "analisar", imagem: img, padrao: $("cPadrao").value, obs: $("cObs").value }); gasto({ oa: a.custo || 0.01 });
+      mostrarParecer(a.parecer); preencherDoParecer(a.parecer);
+      ocupado(b, "GPT desenhando a arte… (até 1 min)");
+      const o = await postar("api/openai", { acao: "tratar", imagem: img, nome: $("cNome").value, contato: $("cTel").value, tipoContato: $("cTipo").value, texto: $("cTexto").value, qualidade: $("gptQ").value, padrao: $("cPadrao").value, obs: $("cObs").value });
+      gasto({ oa: o.custo || 0.1 });
+      const nova = await carregarImg(o.imagem);
+      if (!S.origCliente) S.origCliente = S.orig;
+      S.orig = nova; S.iaGpt = true; S.painel = null; S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null; S.ferr = null;
+      Object.keys(C).forEach(k2 => { if (k2 !== "lido") C[k2] = null; }); C.cleanLido = true;
+      $("bVoltarCliente").hidden = false; $("iaNota").hidden = false;
+      $("iaNota").textContent = "O GPT Twist Clean desenhou esta arte. Confira letra por letra o nome, o número e o @ com a logo do cliente antes de mandar.";
+      syncControles(); await autoPreparar(false); S.modo = "clean"; syncControles(); atualizar();
+      toast("Pronto! Confira as letras e os números.");
+    } catch (e) { toast("GPT: " + e.message); }
+    ocupado(b);
+  });
   $("bVoltarCliente").addEventListener("click", () => {
-    if (!S.origCliente) return; S.orig = S.origCliente; S.origCliente = null; S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null;
+    if (!S.origCliente) return; S.orig = S.origCliente; S.origCliente = null; S.iaGpt = false; S.ed = { giro: 0, apagar: [], corte: null }; S.palEd = null;
     Object.keys(C).forEach(k => C[k] = null); $("bVoltarCliente").hidden = true; $("iaNota").hidden = true; syncControles(); autoPreparar(false);
   });
-  async function vetorExterno(qual) {
-    if (!C.R) { toast("Suba uma logo primeiro"); return; }
-    const b = $(qual === "recraft" ? "bIaRecraftVet" : "bIaVectorizer"); ocupado(b, "vetorizando…");
-    try {
-      const modo = S.modo === "fundo" ? "colorida" : S.modo, R = renderExport(2000, modo);
-      const img = dataUrl(R.canvas, false);
-      const o = qual === "recraft" ? await postar("api/recraft", { acao: "vetorizar", imagem: img }) : await postar("api/vetorizar", { imagem: img });
-      if (!o.svg || !/<svg/i.test(o.svg)) throw new Error("não voltou um SVG");
-      gasto(qual === "recraft" ? { usd: o.custo || 0.011 } : { vz: 1 });
-      baixar(new Blob([o.svg], { type: "image/svg+xml" }), `${S.nome} - vetor ${qual === "recraft" ? "recraft" : "vectorizer"}.svg`);
-      const u = URL.createObjectURL(new Blob([o.svg], { type: "image/svg+xml" })), im = $("vetImg"); im.src = u; im.hidden = false; $("depois").hidden = true;
-      $("capB").textContent = "Vetor da " + (qual === "recraft" ? "Recraft" : "Vectorizer.AI") + " (baixado)";
-      toast("SVG baixado");
-    } catch (e) { toast((qual === "recraft" ? "Recraft: " : "Vectorizer: ") + e.message); }
-    ocupado(b);
-  }
-  $("bIaRecraftVet").addEventListener("click", () => vetorExterno("recraft"));
 
   syncControles(); notaTamanho();
   window.LogoAI = { S, C, atualizar, abrir }; // para testes

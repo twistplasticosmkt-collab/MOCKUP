@@ -99,6 +99,11 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 .campo{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mute);margin-top:6px}
 .campo input{font:15px inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;color:var(--ink)}
 .copcoes{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.gptbox{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fafbfc}
+.parecer{margin-top:8px;font-size:12.5px;line-height:1.45}
+.parecer .selo{display:inline-block;font-weight:800;font-size:11.5px;letter-spacing:.3px;padding:3px 8px;border-radius:999px;margin-bottom:4px}
+.selo.ok{background:#e3f5ea;color:#167a3e}.selo.aj{background:#fff4d6;color:#8a5a00}.selo.rep{background:#fde4e4;color:#b3141b}
+.parecer ul{margin:4px 0 0 16px;padding:0}
 .cop{display:grid;grid-template-columns:86px 1fr;gap:8px;align-items:center;border:2px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;background:#fff}
 .cop.on{border-color:#c8102e}.cop .im{height:40px;display:grid;place-items:center;background:repeating-conic-gradient(#eef0f3 0 25%,#fff 0 50%) 0 0/10px 10px;border-radius:6px}
 .cop canvas{max-width:82px;max-height:36px}.cop b{font-size:12.5px;display:block}.cop small{font-size:11.5px;color:var(--mute)}
@@ -236,12 +241,20 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <label class="campo">Produto / área de impressão<select id="cArea" style="min-height:38px"></select></label>
       <div class="mmgrid" id="cOutro" hidden style="margin-top:6px"><label>Largura máx. (mm)<input type="number" id="cW" min="1" step="0.1"></label><label>Altura máx. (mm)<input type="number" id="cH" min="1" step="0.1"></label></div>
       <div id="cAviso" class="aviso" style="margin-top:8px"></div>
+      <div class="aviso ok" id="cPainel" style="margin-top:6px" hidden>A logo estava em cima de um painel de cor: o painel saiu como fundo. <button class="btn mini" id="bPainel" style="margin-top:4px">O painel faz parte da logo: manter</button></div>
+      <label class="campo">Padrão da arte<select id="cPadrao" style="min-height:34px"><option value="A">A · Nome + contato</option><option value="B">B · Símbolo + nome + contato</option><option value="C">C · Só o nome</option></select></label>
+      <label class="campo">O que considerar da logo (observação, vai para o GPT)<textarea id="cObs" rows="2" placeholder="ex.: usar a gota como símbolo, o nome e o WhatsApp; ignorar o slogan" style="width:100%;resize:vertical;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px"></textarea></label>
       <label class="campo">Nome (como deve sair)<input id="cNome" type="text" placeholder="Nome da empresa"></label>
-      <div class="mmgrid" style="grid-template-columns:120px 1fr"><label>Contato<select id="cTipo" style="min-height:34px"><option value="zap">WhatsApp</option><option value="tel">Telefone</option><option value="site">Site</option><option value="insta">Instagram</option><option value="nenhum">Sem contato</option></select></label><label>&nbsp;<input id="cTel" type="text" placeholder="(47) 99999-9999"></label></div>
-      <label class="campo">Texto embaixo do nome (opcional)<input id="cTexto" type="text" placeholder="ex.: Produtos de Higienização"></label>
-      <p class="note" style="margin:4px 0 0">Padrão Clean: no máximo 35 × 12 mm, o nome, um texto curto opcional (fonte espaçada) e uma linha de contato. Símbolo, slogan e texto miúdo saem.</p>
+      <div class="mmgrid" id="cContRow" style="grid-template-columns:120px 1fr"><label>Contato<select id="cTipo" style="min-height:34px"><option value="zap">WhatsApp</option><option value="tel">Telefone</option><option value="site">Site</option><option value="insta">Instagram</option><option value="nenhum">Sem contato</option></select></label><label>&nbsp;<input id="cTel" type="text" placeholder="(47) 99999-9999"></label></div>
+      <label class="campo" id="cTextoRow">Texto embaixo do nome (opcional)<input id="cTexto" type="text" placeholder="ex.: Produtos de Higienização"></label>
+      <p class="note" style="margin:4px 0 0">Padrão Clean: no máximo 35 × 12 mm. A: nome + texto curto opcional + contato · B: símbolo à esquerda, nome e contato à direita · C: só o nome. Slogan e texto miúdo saem.</p>
       <div class="row" style="gap:6px;margin-top:6px"><button class="btn mini" id="bLerC">Ler texto da logo</button><span class="note" id="lerC" style="margin:0"></span></div>
-      <button class="btn mini" id="bIaClean" style="margin-top:8px" title="Pede para a IA simplificar seguindo as regras da Twist Clean: mantém o nome e o símbolo, tira slogan, telefone e texto miúdo, engrossa traço fino · ~US$ 0,04">✨ Simplificar com IA (regras Clean)</button>
+      <div class="gptbox">
+        <div class="row" style="gap:6px;align-items:center"><button class="btn" id="bGpt" title="O GPT Twist Clean (as mesmas instruções do GPT do ChatGPT) lê a logo, dá o parecer e desenha a arte 35 × 12 em preto chapado">✨ Tratar com o GPT Twist Clean</button>
+          <select id="gptQ" title="Qualidade do desenho (custo aproximado por logo)" style="min-height:34px"><option value="low">rápida · ~US$ 0,05</option><option value="medium" selected>normal · ~US$ 0,10</option><option value="high">caprichada · ~US$ 0,30</option></select></div>
+        <div class="note" id="gptGasto" style="margin:4px 0 0"></div>
+        <div id="gptParecer" class="parecer" hidden></div>
+      </div>
       <div id="cOpcoes" class="copcoes"></div>
       <div id="cCheck" class="check"></div>
       <button class="btn pri" id="bEnviarClean" style="width:100%;margin-top:10px;justify-content:center">Enviar para a Linha Clean →</button>
@@ -322,21 +335,22 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <div class="iagrid">
         <div class="iabox">
           <b>Achatar 3D com IA</b>
-          <span>Redesenha a logo 2D chapada · Recraft ~US$ 0,04</span>
+          <span>Redesenha a logo inteira 2D chapada · OpenAI</span>
           <div class="row" style="gap:6px;margin-top:6px">
             <select id="iaCor" style="width:auto;min-height:34px;font-size:13px"><option value="preta">Toda preta</option><option value="cores">Cores da marca</option></select>
-            <label class="note" style="margin:0;display:flex;align-items:center;gap:6px">Força <input type="range" id="iaForca" min="0.2" max="0.9" step="0.05" value="0.55" style="width:90px"><output id="oIaForca">0,55</output></label>
+            <select id="iaQ" title="Qualidade do desenho (custo aproximado por logo)" style="width:auto;min-height:34px;font-size:13px"><option value="low">rápida · ~US$ 0,05</option><option value="medium" selected>normal · ~US$ 0,10</option><option value="high">caprichada · ~US$ 0,30</option></select>
           </div>
           <button class="btn pri mini" id="bIaAchatar" style="margin-top:8px">✨ Achatar com IA</button>
         </div>
         <div class="iabox">
-          <b>Vetor da Recraft</b>
-          <span>Manda o resultado atual (sem fundo e chapado) e baixa o SVG</span>
-          <button class="btn mini" id="bIaRecraftVet" style="margin-top:8px">Vetorizar na Recraft · ~US$ 0,01</button>
+          <b>Vetor</b>
+          <span>O SVG sai pelo próprio sistema, sem custo: em Exportar, clique em SVG (ou PDF).</span>
         </div>
       </div>
+    </div>
+    <div id="iaVolta" style="margin-top:8px">
       <p class="note" id="iaNota" hidden></p>
-      <button class="btn mini" id="bVoltarCliente" hidden style="margin-top:8px">↩ Voltar para a logo que o cliente mandou</button>
+      <button class="btn mini" id="bVoltarCliente" hidden>↩ Voltar para a logo que o cliente mandou</button>
     </div>
     <div class="card" id="diagCard" style="margin-top:12px" hidden>
       <h2>O que o sistema encontrou</h2>
@@ -357,7 +371,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <label class="chk" style="margin:0"><input type="checkbox" id="loteSvg"> SVG</label>
       <label class="chk" style="margin:0"><input type="checkbox" id="lotePdf"> PDF</label>
       <label class="chk" style="margin:0"><input type="checkbox" id="loteFoto"> Fotolito</label>
-      <label class="chk" style="margin:0" title="Logos com fundo de foto, sombra, brilho ou degradê vão para a IA da Recraft (~US$ 0,04 cada)"><input type="checkbox" id="loteIA"> ✨ Usar IA nas logos difíceis</label>
+      <label class="chk" style="margin:0" title="Logos com fundo de foto, sombra, brilho ou degradê vão para a IA da OpenAI (~US$ 0,10 cada)"><input type="checkbox" id="loteIA"> ✨ Usar IA nas logos difíceis</label>
       <button class="btn pri" id="bLoteRodar" disabled>Processar</button>
       <button class="btn" id="bLoteZip" disabled>Baixar tudo (ZIP)</button>
     </div>

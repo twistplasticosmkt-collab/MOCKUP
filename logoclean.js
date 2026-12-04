@@ -189,8 +189,8 @@
         const x0 = Math.min(bb.x, o.x), yy = Math.min(bb.y, o.y); bb = { x: x0, y: yy, w: Math.max(bb.x + bb.w, o.x + o.w) - x0, h: Math.max(bb.y + bb.h, o.y + o.h) - yy }; usados.add(i); mudou = true; });
     }
     // recorta com margem e apaga o que encosta na borda (pedaços de outros desenhos que cruzam o nome)
-    const m = Math.round(L * 0.12), X = Math.max(0, Math.floor(bb.x - m)), Y = Math.max(0, Math.floor(bb.y - m)), W = Math.min(base.width, Math.ceil(bb.x + bb.w + m)) - X, H = Math.min(base.height, Math.ceil(bb.y + bb.h + m)) - Y;
-    const o = novo(W, H), g = o.getContext("2d"); g.drawImage(base, X, Y, W, H, 0, 0, W, H);
+    const m = Math.round(L * 0.12), X = Math.floor(bb.x - m), Y = Math.floor(bb.y - m), W = Math.ceil(bb.w + 2 * m), H = Math.ceil(bb.h + 2 * m);
+    const o = novo(W, H), g = o.getContext("2d"); g.drawImage(base, -X, -Y); // fora da imagem fica transparente: letra encostada na beira da imagem não conta como "borda"
     const id = g.getImageData(0, 0, W, H), d = id.data, N = W * H, vis = new Uint8Array(N), fila = new Int32Array(N);
     for (let p0 = 0; p0 < N; p0++) {
       if (vis[p0] || d[p0 * 4 + 3] < 8) continue; let n = 0, h = 0, borda = false; fila[n++] = p0; vis[p0] = 1;
@@ -213,13 +213,41 @@
     ls.forEach((l, i) => { g.drawImage(l, (W - ws[i]) / 2 * P, y * P, ws[i] * P, hs[i] * P); y += hs[i] + gap; });
     return { c, mmN: hN / nome.height, mmL: ls.map((l, i) => hs[i] / l.height) };
   };
+  // recorta uma área com margem e apaga o que encosta na borda do recorte (pedaço de texto ou de outro desenho que cruza a área)
+  LC.recorteLimpo = function (base, bb, m, soltos) {
+    const X = Math.floor(bb.x - m), Y = Math.floor(bb.y - m), W = Math.ceil(bb.w + 2 * m), H = Math.ceil(bb.h + 2 * m), o = novo(W, H), g = o.getContext("2d"); g.drawImage(base, -X, -Y);
+    const id = g.getImageData(0, 0, W, H), d = id.data, N = W * H, vis = new Uint8Array(N), fila = new Int32Array(N);
+    for (let p0 = 0; p0 < N; p0++) {
+      if (vis[p0] || d[p0 * 4 + 3] < 8) continue; let n = 0, h = 0, borda = false; fila[n++] = p0; vis[p0] = 1;
+      while (h < n) { const p = fila[h++], x = p % W, y = (p - x) / W; if (x === 0 || y === 0 || x === W - 1 || y === H - 1) borda = true;
+        for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) { if (q < 0 || q >= N || vis[q] || d[q * 4 + 3] < 8) continue; vis[q] = 1; fila[n++] = q; } }
+      let dentro = false; for (let t = 0; t < n && !dentro; t++) { const x = fila[t] % W, y = (fila[t] - x) / W; dentro = x >= m && x < W - m && y >= m && y < H - m; }
+      if (borda || !dentro) { for (let t = 0; t < n; t++) d[fila[t] * 4 + 3] = 0; continue; }
+      if (soltos) { let x0 = W, y0 = H, x1 = 0, y1 = 0; for (let t = 0; t < n; t++) { const x = fila[t] % W, y = (fila[t] - x) / W; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } soltos.push({ px: fila.slice(0, n), n, x0, y0, x1, y1 }); }
+    }
+    // pedacinhos soltos fora do desenho principal (apóstrofo, ponto de outra palavra) saem
+    if (soltos && soltos.length > 1) { const g0 = soltos.reduce((a, b) => (b.n > a.n ? b : a));
+      for (const c of soltos) if (c !== g0 && c.n < g0.n * 0.015 && (c.x1 < g0.x0 || c.x0 > g0.x1 || c.y1 < g0.y0 || c.y0 > g0.y1)) for (const p of c.px) d[p * 4 + 3] = 0; }
+    for (let p = 3; p < d.length; p += 4) if (d[p] < 40) d[p] = 0;
+    g.putImageData(id, 0, 0); return LC.aparar(o);
+  };
+  // PADRÃO B: símbolo à esquerda (altura toda, no máx. 38% da largura), nome e linhas de apoio à direita
+  LC.padraoSimb = function (simb, nome, linhas, area) {
+    const A = area || { w: LC.MM_W, h: LC.MM_H }, P = 60, gap = A.h * 0.12, rs = simb.width / simb.height;
+    let hS = A.h, wS = hS * rs; if (wS > A.w * 0.38) { wS = A.w * 0.38; hS = wS / rs; }
+    const r = LC.padrao(nome, linhas, { w: A.w - wS - gap, h: A.h }), wR = r.c.width / P, hR = r.c.height / P, W = wS + gap + wR, H = Math.max(hS, hR);
+    const c = novo(W * P, H * P), g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+    g.drawImage(simb, 0, (H - hS) / 2 * P, wS * P, hS * P); g.drawImage(r.c, (wS + gap) * P, (H - hR) / 2 * P);
+    return { c, mmN: r.mmN, mmL: r.mmL, texto: r.c };
+  };
   const menorEsp = (c, mm) => { const e = LC.espacos(c).filter(x => x.w < c.height * 0.25); return e.length ? Math.min(...e.map(x => x.w)) * mm : null; };
   // abre os espaços apertados (no tamanho real) do nome e do contato e remonta
-  LC.montarPadrao = function (nomeCv, linhas, area) {
-    let ls = (linhas || []).filter(Boolean), n = nomeCv, r = LC.padrao(n, ls, area);
-    for (let i = 0; i < 2; i++) { n = LC.abrirLetras(n, LC.ESPACO_MIN / r.mmN * 1.15); ls = ls.map((l, k) => LC.abrirLetras(l, LC.ESPACO_MIN / r.mmL[k] * 1.15)); r = LC.padrao(n, ls, area); }
+  LC.montarPadrao = function (nomeCv, linhas, area, simb) {
+    const monta = (n, ls) => (simb ? LC.padraoSimb(simb, n, ls, area) : LC.padrao(n, ls, area));
+    let ls = (linhas || []).filter(Boolean), n = nomeCv, r = monta(n, ls);
+    for (let i = 0; i < 2; i++) { n = LC.abrirLetras(n, LC.ESPACO_MIN / r.mmN * 1.15); ls = ls.map((l, k) => LC.abrirLetras(l, LC.ESPACO_MIN / r.mmL[k] * 1.15)); r = monta(n, ls); }
     const es = [menorEsp(n, r.mmN), ...ls.map((l, k) => menorEsp(l, r.mmL[k]))].filter(v => v != null);
-    return { c: r.c, espMm: es.length ? Math.min(...es) : null, aberto: n.width !== nomeCv.width };
+    return { c: r.c, espMm: es.length ? Math.min(...es) : null, aberto: n.width !== nomeCv.width, textoCv: r.texto || null };
   };
 
   /* monta as opções seguindo a documentação Twist Clean Logo Designer:
@@ -227,12 +255,13 @@
      o: { mmPx(c) -> mm por px depois de posta na área, area:{w,h}, nome, tel } */
   LC.opcoes = function (base, o) {
     const mmPx = o.mmPx, an = LC.analisar(base), ls = LC.letras(base, an, mmPx(base)), menor = ls[0], precisa = !!(menor && menor.mm < LC.LETRA_MIN), vs = [];
-    const nota = (c) => { const l = LC.letras(c, LC.analisar(c), mmPx(c)); return { menorMm: l.length ? l[0].mm : null, ruim: !!(l.length && l[0].mm < LC.LETRA_MIN), vaz: LC.vazados(c, mmPx(c)) }; };
-    const add = (id, nome, tipo, c, extra) => { if (!c) return; const n = nota(c), e = extra || {}, apertado = e.espMm != null && e.espMm < LC.ESPACO_MIN - 1e-6;
+    // textoCv: só o bloco de texto (no padrão B o símbolo não entra na conta da letra mínima), na mesma escala da arte
+    const nota = (c, t) => { const cc = t || c, l = LC.letras(cc, LC.analisar(cc), mmPx(c)); return { menorMm: l.length ? l[0].mm : null, ruim: !!(l.length && l[0].mm < LC.LETRA_MIN), vaz: LC.vazados(c, mmPx(c)) }; };
+    const add = (id, nome, tipo, c, extra) => { if (!c) return; const e = extra || {}, n = nota(c, e.textoCv), apertado = e.espMm != null && e.espMm < LC.ESPACO_MIN - 1e-6;
       const obs = (n.menorMm != null ? `menor letra: ${LC.fmm(n.menorMm)} mm` : "sem texto") + (e.espMm != null ? ` · espaço entre letras: ${LC.fmm(e.espMm)} mm` : "") + (e.aberto ? " (aberto pelo sistema)" : "") + (e.riscos && e.riscos.length ? (e.riscoOk ? ` · ${e.riscos.map(r => r.txt.split(" (")[0]).join(", ")} espaçado` : ` · confira ${e.riscos.map(r => r.txt).join(", ")}`) : "") + (e.riscosTx && e.riscosTx.length ? ` · texto: ${e.riscosTx.map(r => r.txt.split(" (")[0]).join(", ")} espaçado` : "");
       const pts = [], ab = tipo === "original" ? 0 : LC.aberturas(c, mmPx(c), null, pts);
       vs.push(Object.assign({ id, nome, tipo, c, obs, ruim: n.ruim || apertado, apertado, menorMm: n.menorMm, vazados: n.vaz, aberturas: ab, pontosAb: pts }, e)); };
-    add("orig", "Logo do cliente", "original", base);
+    if (o.gpt) add("orig", "Proposta do GPT Twist Clean", "gpt", base); else add("orig", "Logo do cliente", "original", base);
     // PADRÃO CLEAN (35 × 12 mm): só o nome + uma linha de contato; símbolo, slogan e texto miúdo saem
     const area0 = o.area || { w: LC.MM_W, h: LC.MM_H }, nomeTxt = (o.nome || "").trim(), riscos = LC.paresRisco(nomeTxt);
     const tipoC = o.tipo || "zap", valC = o.contato != null ? o.contato : o.tel, txtApoio = (o.texto || "").trim(), fontes = LC.fontesDisp();
@@ -254,11 +283,16 @@
       for (const f of fontes) { const k = LC.contato(tipoC, valC, f), r = LC.padrao(nomeRef, [apoio, k], area0), ab = LC.aberturas(k, r.mmL[r.mmL.length - 1]); if (!melhor || ab < melhor.ab) melhor = { k, ab }; if (!ab) break; }
       cont = melhor.k;
     }
-    const linhas = [apoio, cont];
-    const cTxt = (apoio ? (apoioMai ? " + texto (maiúsculas)" : " + texto") : "") + (cont ? " + " + ({ zap: "WhatsApp", tel: "telefone", site: "site", insta: "Instagram" }[o.tipo || "zap"] || "contato") : "");
-    const riscosTx = LC.paresRisco(txtApoio);
-    if (nomeOrig) { const r1 = LC.montarPadrao(nomeOrig, linhas, area0); add("pad1", "Padrão Clean: nome original" + cTxt, "padrao", r1.c, { espMm: r1.espMm, aberto: r1.aberto, riscos, riscoOk: false, riscosTx }); }
-    if (nomeTxt) { const r2 = LC.montarPadrao(LC.textoEsp(nomeTxt, 200), linhas, area0); add("pad2", "Padrão Clean: nome na fonte padrão" + cTxt, "padrao", r2.c, { espMm: r2.espMm, riscos: riscos.concat(riscosTx), riscoOk: true }); }
+    // os 3 padrões fixos: A nome + contato · B símbolo + nome + contato · C só o nome
+    let pad = ["A", "B", "C"].includes(o.padrao) ? o.padrao : "A";
+    const simbP = pad === "B" && an.simbolo ? LC.recorteLimpo(base, an.simbolo, Math.max(4, Math.min(an.simbolo.w, an.simbolo.h) * 0.04), []) : null; let semSimb = false;
+    if (pad === "B" && !simbP) { pad = "A"; semSimb = true; }
+    const linhas = pad === "C" ? [] : [apoio, cont];
+    const cTxt = pad === "C" ? "" : (apoio ? (apoioMai ? " + texto (maiúsculas)" : " + texto") : "") + (cont ? " + " + ({ zap: "WhatsApp", tel: "telefone", site: "site", insta: "Instagram" }[o.tipo || "zap"] || "contato") : "");
+    const rot = `Padrão ${pad}${pad === "B" ? " · símbolo +" : " ·"} nome`, riscosTx = pad === "C" ? [] : LC.paresRisco(txtApoio);
+    if (nomeOrig) { const r1 = LC.montarPadrao(nomeOrig, linhas, area0, simbP); add("pad1", `${rot} original${cTxt}`, "padrao", r1.c, { textoCv: r1.textoCv, espMm: r1.espMm, aberto: r1.aberto, riscos, riscoOk: false, riscosTx }); }
+    if (nomeTxt) { const r2 = LC.montarPadrao(LC.textoEsp(nomeTxt, 200), linhas, area0, simbP); add("pad2", `${rot} na fonte padrão${cTxt}`, "padrao", r2.c, { textoCv: r2.textoCv, espMm: r2.espMm, riscos: riscos.concat(riscosTx), riscoOk: true }); }
+    if (semSimb) vs.forEach(v => { if (v.tipo === "padrao") v.obs = "a logo não tem símbolo separado: montei no padrão A · " + v.obs; });
     // linha do nome = a de letra maior; as outras são secundárias
     const porLetra = [...an.linhas].sort((a, b) => b.letra - a.letra), linhaNome = porLetra[0] || null;
     // FIEL SIMPLIFICADA: retira as linhas secundárias que não abrem no tamanho real
@@ -296,8 +330,9 @@
     const ordem = padrao ? (riscos.length ? ["pad2", "pad1"] : ["pad1", "pad2"]).concat(["limpa", "compacta", "lettering", "p1", "orig"]) : precisa ? ["limpa", "compacta", "lettering", "p1", "pad1", "pad2", "orig"] : ["orig"];
     const cand = ordem.map(id => vs.find(v => v.id === id)).filter(Boolean);
     // no padrão, o nome original ganha se só tiver poucos vazados miúdos (veio de folha, miolo de letra cursiva): o aviso continua na opção
-    const p1 = vs.find(v => v.id === "pad1");
-    const rec = (padrao && p1 && !riscos.length && !p1.ruim && p1.vazados <= 5 && !p1.aberturas ? p1 : null) || cand.find(v => !v.ruim && !v.vazados && !v.aberturas) || cand.find(v => !v.ruim && !v.vazados) || cand.find(v => !v.ruim) || cand[0] || vs[0];
+    if (o.gpt) ordem.unshift("orig");
+    const p1 = vs.find(v => v.id === "pad1"), pg = o.gpt ? vs.find(v => v.id === "orig") : null;
+    const rec = (pg && !pg.ruim && !pg.vazados && !pg.aberturas ? pg : null) || (padrao && p1 && !riscos.length && !p1.ruim && p1.vazados <= 5 && !p1.aberturas ? p1 : null) || cand.find(v => !v.ruim && !v.vazados && !v.aberturas) || cand.find(v => !v.ruim && !v.vazados) || cand.find(v => !v.ruim) || cand[0] || vs[0];
     rec.recomendada = true;
     return { versoes: vs, menor, precisa, temTexto: ls.length > 0, recomendada: rec, linhas: ls };
   };
@@ -318,18 +353,25 @@
     return { site: /\.(com|net|br|org)/i.test(site) ? site.toLowerCase() : "", insta, nome: nomes[0] ? nomes[0].t.replace(/[|_~]/g, "").replace(/\s+/g, " ").trim() : "", tel: tel ? tel[0].trim() : "" };
   };
 
-  /* passa as logos prontas do Twist Logo AI para a página da Linha Clean */
+  /* passa as logos prontas do Twist Logo AI para a página da Linha Clean.
+     Vai pelo IndexedDB do navegador (cabe bem mais que o localStorage, que pode estar cheio com os layouts salvos das outras páginas);
+     se o navegador não deixar, tenta o localStorage. */
   const CHAVE = "twistCleanEnvio";
-  LC.enviar = function (versoes, extra) {
+  const banco = () => new Promise((ok, erro) => { const r = indexedDB.open("twistEnvio", 1); r.onupgradeneeded = () => r.result.createObjectStore("p"); r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error); });
+  const op = (modo, fn) => banco().then(db => new Promise((ok, erro) => { const t = db.transaction("p", modo), st = t.objectStore("p"), r = fn(st); t.oncomplete = () => { ok(r && r.result); db.close(); }; t.onerror = () => { erro(t.error); db.close(); }; }));
+  LC.enviar = async function (versoes, extra) {
     const pac = Object.assign({ quando: Date.now(), versoes: versoes.map(v => ({ id: v.id, nome: v.nome, obs: v.obs, ruim: !!v.ruim, incluir: !!v.incluir, png: v.c.toDataURL("image/png") })) }, extra || {});
+    try { await op("readwrite", st => st.put(pac, CHAVE)); return true; } catch (e) {}
     try { localStorage.setItem(CHAVE, JSON.stringify(pac)); return true; } catch (e) { return false; }
   };
   LC.receber = async function () {
-    let pac = null; try { pac = JSON.parse(localStorage.getItem(CHAVE) || "null"); } catch (e) {}
+    let pac = null;
+    try { pac = await op("readonly", st => st.get(CHAVE)); if (pac) await op("readwrite", st => st.delete(CHAVE)); } catch (e) {}
+    if (!pac) { try { pac = JSON.parse(localStorage.getItem(CHAVE) || "null"); localStorage.removeItem(CHAVE); } catch (e) {} }
     if (!pac || Date.now() - pac.quando > 6 * 3600e3) return null;
-    localStorage.removeItem(CHAVE);
-    for (const v of pac.versoes) v.c = await new Promise(ok => { const i = new Image(); i.onload = () => { const c = novo(i.naturalWidth, i.naturalHeight); c.getContext("2d").drawImage(i, 0, 0); ok(c); }; i.src = v.png; });
-    return pac;
+    for (const v of pac.versoes) v.c = await new Promise(ok => { const i = new Image(); i.onload = () => { const c = novo(i.naturalWidth, i.naturalHeight); c.getContext("2d").drawImage(i, 0, 0); ok(c); }; i.onerror = () => ok(null); i.src = v.png; });
+    pac.versoes = pac.versoes.filter(v => v.c);
+    return pac.versoes.length ? pac : null;
   };
   window.LogoClean = LC;
 })();
