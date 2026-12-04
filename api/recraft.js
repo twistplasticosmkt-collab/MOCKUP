@@ -13,6 +13,8 @@ const BASE = 'https://external.api.recraft.ai/v1/images/';
 
 const PROMPT = {
   preta: 'Flat 2D logo artwork for screen printing. Recreate exactly the same logo: the same letters, the same font, the same proportions, spacing and layout. Every letter and symbol filled with solid 100% black, on a plain pure white background. No shadow, no highlight, no bevel, no emboss, no 3D effect, no gloss, no reflection, no texture, no outline, no gradient. Do not add, remove or change any element or text.',
+  // regras da documentação Twist Clean Logo Designer (área pequena de serigrafia)
+  clean: 'Redraw this logo for screen printing in a tiny 35 x 12 mm area. Keep ONLY the company name, with its exact spelling and the same letter style; a small leaf or ornament that is attached to the name may stay. Remove the emblem, circle, drops, waves, slogans, phone numbers, addresses, websites, social media and any small text. Keep clear space between every letter (letters must never touch: an L next to an i must not look like a U), thicken thin strokes, keep the inner spaces of letters open. Solid 100% black on a plain pure white background, flat 2D, no shadow, no gradient, no texture. Do not add any new element, word, line or ornament.',
   cores: 'Flat 2D logo artwork for printing. Recreate exactly the same logo: the same letters, the same font, the same proportions, spacing and layout. Each letter and symbol filled with its own original brand color as one flat solid color, on a plain pure white background. No shadow, no highlight, no bevel, no emboss, no 3D effect, no gloss, no reflection, no texture, no gradient. Do not add, remove or change any element or text.'
 };
 const NEGATIVO = '3d, bevel, emboss, shadow, drop shadow, glow, gradient, gloss, reflection, texture, wall, photo, perspective, extra text, new letters';
@@ -51,7 +53,14 @@ module.exports = async (req, res) => {
     if (acao === 'achatar') {
       const form = new FormData();
       form.append('image', arquivo, nomeArq);
-      form.append('prompt', PROMPT[corpo.cor === 'cores' ? 'cores' : 'preta']);
+      let prompt = PROMPT[corpo.cor === 'cores' || corpo.cor === 'clean' ? corpo.cor : 'preta'];
+      if (corpo.cor === 'clean') {
+        // padrões da Linha Clean: A nome (o sistema põe o contato), B símbolo + nome, C só o nome
+        if (corpo.padrao === 'B') prompt = 'Redraw this logo for screen printing in a tiny 35 x 12 mm horizontal area. Keep ONLY the main symbol (simplified, bold, no thin details) on the left and the company name on the right, with its exact spelling and the same letter style. Remove slogans, phone numbers, websites, social media and any small text. Keep clear space between every letter, keep the inner spaces of letters open. Solid 100% black on a plain pure white background, flat 2D, no shadow, no gradient. Do not add any new element or word.';
+        const obs = String(corpo.obs || '').replace(/[\r\n]+/g, ' ').trim();
+        if (obs) prompt = (prompt + ' Note from the operator about what to keep: ' + obs).slice(0, 990);
+      }
+      form.append('prompt', prompt);
       form.append('negative_prompt', NEGATIVO);
       form.append('strength', String(Math.min(0.95, Math.max(0.05, Number(corpo.forca) || 0.55))));
       form.append('style', corpo.estilo || 'digital_illustration');
