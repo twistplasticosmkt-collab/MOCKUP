@@ -54,6 +54,10 @@
   .drop .nome{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .drop .tirar{position:absolute;top:5px;right:7px;border:0;background:none;color:var(--vm);font-size:16px;cursor:pointer;display:none}
   .drop.tem .tirar{display:block}
+  .drop .acoes{display:none;gap:4px;margin-top:6px;flex-wrap:wrap;justify-content:center}
+  .drop.tem .acoes{display:flex}
+  .drop .acoes button{font:600 11px inherit;border:1px solid #dde1e7;background:#fff;border-radius:7px;padding:4px 7px;cursor:pointer;color:#14171c}
+  .drop .acoes button:hover{border-color:#c8102e;color:#c8102e}
   .ajl{display:none}
   .mut{color:var(--mut);font-size:12px}
   .linha{display:flex;gap:8px;align-items:center}
@@ -165,7 +169,7 @@
   <button title="Shakeira 600 ml em 4 vistas" onclick="location.href='shakeira.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h8l-1 15H9z"/><path d="M7 3h10v3H7z"/></svg><span>Shakeira 4 vistas</span></button>
   <button title="Porta Whey em 4 vistas" onclick="location.href='portawhey.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="12" height="13" rx="3"/><path d="M9 4h6v4H9z"/></svg><span>Porta Whey 4 vistas</span></button>
   <button title="Linha Clean" onclick="location.href='clean.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18"/><path d="M5 18l1-4h12l1 4"/><path d="M12 14V4"/></svg><span>Linha Clean</span></button>
-  <button title="Twist Logo AI" onclick="location.href='melhorar.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></button>
+  <button title="Twist Logo AI" onclick="location.href='melhorar.html'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg><span>Twist Logo AI</span></button>
   <button id="bHist" title="Pedidos salvos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Pedidos salvos</span></button>
   <button id="bPdf" title="Abrir um PDF gerado aqui para alterar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3-3 3 3"/></svg><span>Abrir PDF</span></button>
   <input type="file" id="arqPdf" accept=".pdf,application/pdf" hidden>
@@ -183,8 +187,8 @@
   <div class="bloco">
     <h2><span class="n">2</span>Envie sua logo</h2>
     <div class="logos">
-      <div class="drop" id="drop0"><b>Logo 1</b><span class="dica mut">Arraste, clique ou cole (Ctrl+V)</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span></div>
-      <div class="drop" id="drop1"><button class="tirar" title="Tirar a logo 2">✕</button><b>Logo 2 <span class="mut">(opcional)</span></b><span class="dica mut">ex.: Instagram · Ctrl+V com o mouse aqui</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span></div>
+      <div class="drop" id="drop0"><b>Logo 1</b><span class="dica mut">Arraste, clique ou cole (Ctrl+V)</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span><div class="acoes"><button data-a="png" title="Baixar esta logo em PNG">⬇ PNG</button><button data-a="svg" title="Vetorizar esta logo e baixar o SVG (grátis)">Vetor SVG</button><button data-a="ai" title="Abrir esta logo no Twist Logo AI (tratar, fotolito, medida em mm)">✨ Logo AI</button></div></div>
+      <div class="drop" id="drop1"><button class="tirar" title="Tirar a logo 2">✕</button><b>Logo 2 <span class="mut">(opcional)</span></b><span class="dica mut">ex.: Instagram · Ctrl+V com o mouse aqui</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span><div class="acoes"><button data-a="png" title="Baixar esta logo em PNG">⬇ PNG</button><button data-a="svg" title="Vetorizar esta logo e baixar o SVG (grátis)">Vetor SVG</button><button data-a="ai" title="Abrir esta logo no Twist Logo AI (tratar, fotolito, medida em mm)">✨ Logo AI</button></div></div>
     </div>
     <button class="prep" data-n="0"></button><button class="prep" data-n="1"></button>
     <input type="file" id="arq" accept=".png,.jpg,.jpeg,.webp,.svg,image/*" hidden>
@@ -1083,9 +1087,11 @@ function sincronizarProduto(chave){
   d.querySelectorAll('.lista .chip').forEach(ch => { ch.classList.toggle('off', !st.cores.has(+ch.dataset.id)); ch._pintar && ch._pintar(); });
   if (!st.extra) st.extra = []; d._extras && d._extras();
 }
-function montarProdutos(){
+function montarProdutos(){ for (const [chave, prod] of Object.entries(CAT)) montarProduto(chave, prod); }
+/* um produto na lista (tambem usado pelo "Adicionar produto": produto-novo.js) */
+function montarProduto(chave, prod, primeiro){
   const box = $('#produtos');
-  for (const [chave, prod] of Object.entries(CAT)){
+  {
     const st = est.prods[chave] = stPadrao(prod);
     const marm = chave === "marmiteira";
     const d = document.createElement('div'); d.className = 'prod'; d.dataset.chave = chave;
@@ -1168,9 +1174,27 @@ function montarProdutos(){
       st.cores.clear(); if (b.dataset.a === "todas") prod.cores.forEach(c => st.cores.add(c.id)); else { st.extra.length = 0; desenharExtras(); }
       d.querySelectorAll('.lista .chip').forEach(ch => ch.classList.toggle('off', !st.cores.has(+ch.dataset.id))); agendar();
     }));
-    box.appendChild(d);
+    primeiro ? box.insertBefore(d, box.firstChild) : box.appendChild(d);
+    return d;
   }
 }
+// ganchos para o produto-novo.js (adicionar produto personalizado ou lancamento)
+window.TwistGerador = {
+  CAT, est,
+  adicionar(prod, imagens){
+    CAT[prod.chave] = prod; pacotes[prod.chave] = Promise.resolve(imagens);
+    for (const k of Object.keys(cacheAsset)) if (k.startsWith(prod.chave + "/")) delete cacheAsset[k];
+    const velho = document.querySelector(`.prod[data-chave="${prod.chave}"]`); if (velho) velho.remove();
+    const st = est.prods[prod.chave] = stPadrao(prod);
+    const d = montarProduto(prod.chave, prod, true); est.prods[prod.chave] = est.prods[prod.chave] || st;
+    est.prods[prod.chave].ativo = true; d.querySelector('.ativo').checked = true; d.classList.add('sel');
+    d.scrollIntoView({ block: "nearest" }); agendar(); return d;
+  },
+  remover(chave){
+    delete CAT[chave]; delete est.prods[chave]; delete pacotes[chave];
+    const d = document.querySelector(`.prod[data-chave="${chave}"]`); if (d) d.remove(); agendar();
+  }
+};
 
 /* ---------- logos, preparo e identificacao ---------- */
 const raw = [null, null];
@@ -1341,6 +1365,7 @@ async function montarRegistro(){
   }
   const prods = {}, nomes = [];
   for (const [chave, st] of Object.entries(est.prods)){
+    if (CAT[chave] && CAT[chave].temporario) continue;    // produto personalizado: vale so para este layout
     prods[chave] = { ...st, cores: [...st.cores], ink: { ...st.ink }, aj: st.aj.map(a => ({ ...a })), marm: { ...st.marm }, extra: (st.extra || []).map(e => ({ ...e })) };
     if (st.ativo) nomes.push(CAT[chave].nome);
   }
@@ -1757,8 +1782,49 @@ try {
     };
   };
 } catch(e){}
+/* ---------- logo do layout: baixar, vetorizar, abrir no Twist Logo AI; e receber logo pronta do Twist Logo AI ---------- */
+function baixarArq(blob, nome){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+document.querySelectorAll('.drop .acoes button').forEach(b => b.addEventListener('click', async e => {
+  e.stopPropagation();
+  const n = +b.closest('.drop').id.replace('drop',''), L = est.logos[n]; if (!L) return;
+  const base = ($('#cliente').value.trim() || 'logo') + ' - logo ' + (n+1);
+  if (b.dataset.a === 'png') { L.canvas.toBlob(bl => baixarArq(bl, base + '.png'), 'image/png'); return; }
+  if (b.dataset.a === 'svg') {
+    const M = window.LogoMotor; if (!M) return alert('Motor de vetorização não carregou (logoai-motor.js).');
+    const t = b.textContent; b.textContent = 'vetorizando…'; b.disabled = true;
+    await new Promise(r => setTimeout(r, 30));
+    try {
+      const cfg = Object.assign(M.configPadrao(), { modo: 'colorida', ladoPx: 2400 });
+      const A = M.analisar(M.montarFonte(L.canvas, {}), cfg), R = M.renderizar(A, M.paletaAuto(A), cfg);
+      if (!R) throw new Error('não sobrou nada para vetorizar');
+      baixarArq(new Blob([M.svg(M.vetorizar(R))], { type: 'image/svg+xml' }), base + '.svg');
+    } catch (err) { alert('Não consegui vetorizar: ' + err.message); }
+    b.textContent = t; b.disabled = false; return;
+  }
+  if (b.dataset.a === 'ai') {
+    try { localStorage.setItem('twistLogoParaAI', JSON.stringify({ quando: Date.now(), img: L.canvas.toDataURL('image/png'), cliente: $('#cliente').value, nome: base })); }
+    catch (err) { return alert('Logo grande demais para passar para o Twist Logo AI.'); }
+    location.href = 'melhorar.html';
+  }
+}));
+(function receberDoLogoAI(){
+  let p = null; try { p = JSON.parse(localStorage.getItem('twistLogoParaGerador') || 'null'); } catch(e) {}
+  if (!p || Date.now() - p.quando > 6 * 3600e3) return;
+  localStorage.removeItem('twistLogoParaGerador');
+  const im = new Image();
+  im.onload = () => {
+    const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0);
+    const n = p.slot === 1 ? 1 : 0; raw[n] = null; aplicarLogo(n, { canvas: c, nome: p.nome || 'logo do Twist Logo AI' });
+    if (p.cliente && !$('#cliente').value) { $('#cliente').value = p.cliente; autoTitulo(); }
+    $('#status').textContent = 'Logo ' + (n+1) + ' recebida do Twist Logo AI. Marque os produtos.';
+  };
+  im.src = p.png;
+})();
+
 }
 </script>
+<script src="logoai-motor.js"></script>
+<script src="produto-novo.js"></script>
 <script src="tutorial.js"></script>
 </body>
 </html>
