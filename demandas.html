@@ -183,7 +183,7 @@ tr.alt td{background:#fff6f7}
   $("fSt").innerHTML = '<option value="">Todos</option>' + STATUS.map(s => `<option>${s}</option>`).join("");
   let todos = [], pronta = false;
   const hoje = new Date(); $("fMes").value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
-  const pares = i => (i.itens || []).map(x => ({ prod: x.nome, cores: x.cores || [] }));
+  const pares = i => (i.itens || []).map(x => ({ prod: x.nome, cores: x.cores || [], todas: !!x.todas }));
 
   P.barra($("pastaBar"), () => { pronta = true; carregar(); carregarVend(); if (A && A.avisos) A.avisos.checar(); });
   window.addEventListener("twist:novas", () => carregar());          // chegou solicitação enquanto a fila está aberta
@@ -217,14 +217,14 @@ tr.alt td{background:#fff6f7}
     const mV = new Map(), mP = new Map(), mC = new Map(), mPC = new Map(), mI = new Map(), mPa = new Map();
     for (const i of f) {
       if (i.vendedor) soma(mV, i.vendedor); if (i.impressao) soma(mI, i.impressao); if (i.padrao) soma(mPa, i.padrao);
-      for (const p of pares(i)) { soma(mP, p.prod); for (const c of p.cores) { soma(mC, c); soma(mPC, `${p.prod} · ${c}`); } }
+      for (const p of pares(i)) { soma(mP, p.prod); if (p.todas) { soma(mC, "Todas as cores"); soma(mPC, `${p.prod} · todas`); continue; } for (const c of p.cores) { soma(mC, c); soma(mPC, `${p.prod} · ${c}`); } }
     }
     barras("gVend", mV); barras("gProd", mP); barras("gCor", mC, true); barras("gProdCor", mPC); barras("gImp", mI); barras("gPad", mPa);
     $("qtd").textContent = f.length ? `${f.length} ${fila ? "em aberto" : "no mês"}` : "";
     $("linhas").innerHTML = f.length ? f.map(i => {
       const st = i.status || "Nova", lays = i.layouts || [];
       const alt = (i.historico || []).filter(h => /^Alteração pedida/.test(h.texto)).pop();
-      const gc = pares(i).map(p => `<b>${esc(p.prod)}</b>: ${esc(p.cores.join(", "))}`).join("<br>") || esc(i.produto);
+      const gc = pares(i).map(p => `<b>${esc(p.prod)}</b>: ${p.todas ? "<i>todas as cores</i>" : esc(p.cores.join(", "))}`).join("<br>") || esc(i.produto);
       const logos = (i.logos || []).map((l, k) => `<button class="lnk" data-logo="${k}" title="${esc(l.nome)}">logo ${k + 1}</button>`).join("");
       const ls = lays.map((L, k) => `<button class="lnk" data-lay="${k}" title="${esc(L.caminho.join(" / "))}">📄 ${esc(L.nome)}${L.vendedor ? " (vendedor)" : ""}</button>`).join("");
       return `<tr data-n="${esc(i.numero)}"${st === "Alteração pedida" ? ' class="alt"' : ""}><td><b>${esc(i.numero)}</b></td><td>${dt(i.data)}</td><td>${esc(i.vendedor)}</td><td>${esc(i.cliente)}${i.obs ? `<div class="note" style="margin:2px 0 0">${esc(i.obs)}</div>` : ""}${alt && st === "Alteração pedida" ? `<div class="altTxt">✏️ ${esc(alt.texto.replace(/^Alteração pedida:\s*/, ""))}</div>` : ""}</td><td>${gc}</td><td>${esc(i.padrao)}<div class="note" style="margin:2px 0 0">${esc(i.impressao)}</div></td>

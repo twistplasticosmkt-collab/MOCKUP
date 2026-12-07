@@ -200,7 +200,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     <input type="file" id="arq" accept="image/*,.svg,.pdf,application/pdf" multiple hidden>
     <div class="logos" id="logos"></div>
     <label class="campo">Linha<select id="linha"><option value="fitness">Linha Fitness</option><option value="clean">Linha Clean</option></select></label>
-    <label class="campo">Garrafas e cores <span style="font-weight:400">marque os produtos e clique em todas as cores que o cliente quer</span></label>
+    <label class="campo">Garrafas e cores <span style="font-weight:400">marque os produtos e clique nas cores que o cliente quer · sem marcar nenhuma cor, vão todas</span></label>
     <div class="plist" id="prods"></div>
     <label class="campo">Padrão da arte</label>
     <div class="opcs" id="padroes"></div>
@@ -278,7 +278,8 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
       const it = pre && pre.find(x => x.k === p.k);
       if (it) {
         ck.checked = true; ck.dispatchEvent(new Event("change"));
-        if (p.cores) d.querySelectorAll(".corLista button").forEach(b => { if (it.cores.includes(b.dataset.n)) b.click(); });
+        if (it.todas) {}                                  // estava "todas as cores": deixa sem marcar
+        else if (p.cores) d.querySelectorAll(".corLista button").forEach(b => { if (it.cores.includes(b.dataset.n)) b.click(); });
         else { d.querySelector(".corTxt").value = it.cores.join(", "); sel.set(p.k, it.cores.join(", ")); }
       }
     }
@@ -327,7 +328,12 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
   const val = n => (document.querySelector(`input[name=${n}]:checked`) || {}).value || "";
   function itens() {
     const l = $("linha").value, out = [];
-    for (const [k, v] of sel) out.push({ k, nome: l === "fitness" ? (CAT[k] || {}).nome || k : k, cores: v instanceof Set ? [...v] : (v ? [v] : []) });
+    for (const [k, v] of sel) {
+      // nenhuma cor marcada = todas as cores do produto
+      const todas = v instanceof Set ? !v.size : !v;
+      const cores = v instanceof Set ? (v.size ? [...v] : ((CAT[k] || {}).cores || []).map(c => c.n)) : (v ? [v] : ["Todas as cores"]);
+      out.push({ k, nome: l === "fitness" ? (CAT[k] || {}).nome || k : k, cores, todas });
+    }
     return out;
   }
   function dados() {
@@ -338,7 +344,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
   }
   function resumo() {
     const d = dados(), lin = (r, v) => `<dt>${r}</dt><dd>${v ? v : '<span style="color:#c8102e">falta</span>'}</dd>`;
-    const prods = d.itens.length ? d.itens.map(i => `${esc(i.nome)}: ${i.cores.length ? esc(i.cores.join(", ")) : '<span style="color:#c8102e">escolha a cor</span>'}`).join("<br>") : "";
+    const prods = d.itens.length ? d.itens.map(i => `${esc(i.nome)}: ${i.todas ? `<b>todas as cores</b>${i.cores.length > 1 ? ` (${i.cores.length})` : ""}` : esc(i.cores.join(", "))}`).join("<br>") : "";
     $("resumo").innerHTML = lin("Vendedor", d.vendedor && esc(d.vendedor)) + lin("Cliente", d.cliente && esc(d.cliente)) + lin("Garrafas e cores", prods) + lin("Padrão da arte", d.padrao && esc(d.padrao)) + lin("Impressão", d.impressao && esc(d.impressao)) + lin(st.logos.length > 1 ? `Logos (${st.logos.length})` : "Logo", st.logos.map((l, i) => `Logo ${i + 1}: ${esc(l.nome)}`).join("<br>"));
     $("bEnviar").textContent = st.pasta ? "Enviar solicitação" : "Libere as pastas do servidor (lá em cima) para enviar";
     const box = $("selResumo"), figs = [];
@@ -385,7 +391,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
       const s = r.status || "Nova", lays = r.layouts || [];
       return `<div class="ped" data-n="${esc(r.numero)}">
         <div class="top"><b class="n">${esc(r.numero)}</b><span class="cli">${esc(r.cliente)}</span><span class="stt ${esc(s.replace(/ /g, "-"))}">${esc(s)}</span>${souVend ? "" : `<span class="note">${esc(r.vendedor)}</span>`}<span class="dt">${dt(r.data)}</span></div>
-        <div class="its">${(r.itens || []).map(i => `<b>${esc(i.nome)}</b>: ${esc((i.cores || []).join(", "))}`).join("<br>")}<br><span class="note">${esc(r.padrao)} · ${esc(r.impressao)}</span></div>
+        <div class="its">${(r.itens || []).map(i => `<b>${esc(i.nome)}</b>: ${i.todas ? "todas as cores" : esc((i.cores || []).join(", "))}`).join("<br>")}<br><span class="note">${esc(r.padrao)} · ${esc(r.impressao)}</span></div>
         ${lays.length ? `<div class="lays">${lays.map((L, i) => `<button type="button" data-lay="${i}" title="${esc(L.caminho.join(" / "))}">${esc(L.nome)}${i === lays.length - 1 ? " (último)" : ""}</button>`).join("")}</div>` : '<div class="note" style="margin-top:6px">O layout aparece aqui quando o marketing salvar na pasta do cliente.</div>'}
         <div class="acts">${lays.length ? `<button type="button" class="pri" data-a="tirar">Tirar garrafas ou cores</button>` : ""}<button type="button" data-a="alterar">${lays.length ? "Pedir alteração ao marketing" : "Mudar a solicitação"}</button><button type="button" data-a="repetir">Pedir de novo (copiar)</button></div>
         <div class="alt" hidden><label class="campo" style="margin-top:0">O que precisa mudar?<textarea placeholder="Ex.: o cliente quer a logo maior e só a cor preta"></textarea></label><div class="acts"><button type="button" class="pri" data-a="enviarAlt">Enviar para o marketing</button><button type="button" data-a="cancelarAlt">Cancelar</button></div></div>
