@@ -57,6 +57,8 @@ module.exports = async (req, res) => {
       if (corpo.cor === 'clean') {
         // padrões da Linha Clean: A nome (o sistema põe o contato), B símbolo + nome, C só o nome
         if (corpo.padrao === 'B') prompt = 'Redraw this logo for screen printing in a tiny 35 x 12 mm horizontal area. Keep ONLY the main symbol (simplified, bold, no thin details) on the left and the company name on the right, with its exact spelling and the same letter style. Remove slogans, phone numbers, websites, social media and any small text. Keep clear space between every letter, keep the inner spaces of letters open. Solid 100% black on a plain pure white background, flat 2D, no shadow, no gradient. Do not add any new element or word.';
+        const nome = String(corpo.nome || '').replace(/["\r\n]+/g, ' ').trim().slice(0, 60);
+        if (nome) prompt += ` The company name is exactly "${nome}": keep this exact spelling, letter by letter.`;
         const obs = String(corpo.obs || '').replace(/[\r\n]+/g, ' ').trim();
         if (obs) prompt = (prompt + ' Note from the operator about what to keep: ' + obs).slice(0, 990);
       }
