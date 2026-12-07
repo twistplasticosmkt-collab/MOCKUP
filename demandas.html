@@ -185,7 +185,8 @@ tr.alt td{background:#fff6f7}
   const hoje = new Date(); $("fMes").value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
   const pares = i => (i.itens || []).map(x => ({ prod: x.nome, cores: x.cores || [] }));
 
-  P.barra($("pastaBar"), () => { pronta = true; carregar(); carregarVend(); });
+  P.barra($("pastaBar"), () => { pronta = true; carregar(); carregarVend(); if (A && A.avisos) A.avisos.checar(); });
+  window.addEventListener("twist:novas", () => carregar());          // chegou solicitação enquanto a fila está aberta
 
   async function carregar() {
     if (!pronta) return;

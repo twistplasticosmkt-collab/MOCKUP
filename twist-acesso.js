@@ -29,6 +29,7 @@
   }
   async function bdOp(modo, f) { const db = await bd(); return new Promise((ok, no) => { const t = db.transaction("h", modo), q = f(t.objectStore("h")); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); }
   let raizH = null;
+  const cacheSol = new Map();
   async function handleGuardado() { if (raizH) return raizH; try { raizH = await bdOp("readonly", s => s.get("clientes")); } catch (e) { raizH = null; } return raizH || null; }
 
   const P = window.TwistPasta = {
@@ -67,7 +68,11 @@
       const d = await this.dirSol(), out = [];
       for await (const [n, h] of d.entries()) {
         if (h.kind !== "file" || !/^SOL-\d+\.json$/i.test(n)) continue;
-        try { out.push(JSON.parse(await (await h.getFile()).text())); } catch (e) {}
+        try {
+          const f = await h.getFile(), c = cacheSol.get(n);           // só relê o que mudou (a pasta é de rede)
+          if (c && c.lm === f.lastModified && c.tam === f.size) out.push(c.rec);
+          else { const rec = JSON.parse(await f.text()); cacheSol.set(n, { lm: f.lastModified, tam: f.size, rec }); out.push(rec); }
+        } catch (e) {}
       }
       return out.sort((a, b) => (a.data < b.data ? 1 : -1));
     },
@@ -183,6 +188,15 @@
   .tw360{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px max(2vw,14px) 0;font-size:13px;color:var(--mute,#6b7080)}
   .tw360 a{border:1px solid var(--line,#ddd);border-radius:999px;padding:7px 14px;text-decoration:none;color:var(--ink,#222);font-weight:700;background:var(--panel,#fff)}
   .tw360 a.on{border-color:#c8102e;background:#c8102e;color:#fff}
+  .twBadge{margin-left:auto;background:#ffd400;color:#5a1a00;border-radius:999px;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font:800 12px Archivo,system-ui,sans-serif;font-style:normal;padding:0 6px}
+  .menu .on .twBadge{background:#c8102e;color:#fff}
+  .twAviso{position:fixed;right:18px;bottom:18px;z-index:10040;width:min(380px,calc(100vw - 36px));background:#fff;border-radius:16px;box-shadow:0 14px 44px #0004;border-top:5px solid #c8102e;padding:14px 16px;font:14px/1.45 Archivo,system-ui,sans-serif;color:#1b1d22;animation:twSobe .35s ease}
+  @keyframes twSobe{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+  .twAviso h4{margin:0 24px 6px 0;font-size:16px;color:#c8102e}.twAviso ul{margin:0;padding-left:18px}.twAviso li span{color:#6b7080;font-size:12.5px}
+  .twAviso .twX{position:absolute;top:8px;right:8px;border:0;background:none;font-size:16px;cursor:pointer;color:#888;width:30px;height:30px}
+  .twAvAc{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .twAvAc a,.twAvAc button{border:1px solid #d4d7de;border-radius:10px;padding:8px 12px;background:#fff;font:600 13.5px Archivo,system-ui,sans-serif;cursor:pointer;color:#1b1d22;text-decoration:none}
+  .twAvAc .twAvPri{background:#c8102e;border-color:#c8102e;color:#fff}
   body.modoVendedor #bHist,body.modoVendedor #bPdf,body.modoVendedor #bNovo,body.modoVendedor #rodPasta,body.modoVendedor #bSalvar,body.modoVendedor #bAddProd{display:none!important}`;
   document.head.appendChild(css);
 
@@ -288,7 +302,59 @@
     main.insertBefore(d, main.firstChild);
   }
 
-  window.TwistAcesso = { perfil, ehMkt, ehVend, escolherPerfil, esc };
+  /* ---------------- aviso para o marketing: solicitação nova ou alteração pedida ---------------- */
+  const AV = (() => {
+    const chave = r => r.numero + "|" + r.status + "|" + (r.historico || []).length;
+    const pendente = r => r.status === "Nova" || r.status === "Alteração pedida";
+    const vistos = () => { try { return new Set(JSON.parse(ler("twistAvisosVistos") || "[]")); } catch (e) { return new Set(); } };
+    let ultimo = [], caixa = null;
+    function badge(n) {
+      document.querySelectorAll('nav.menu .twItem').forEach(el => {
+        if (!/Solicitações/.test(el.title)) return;
+        let b = el.querySelector(".twBadge");
+        if (!n) { if (b) b.remove(); return; }
+        if (!b) { b = document.createElement("i"); b.className = "twBadge"; el.appendChild(b); }
+        b.textContent = n;
+      });
+      document.title = document.title.replace(/^\(\d+\) /, "") ; if (n) document.title = `(${n}) ` + document.title;
+    }
+    function bip() {
+      try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain();
+        o.frequency.value = 880; g.gain.setValueAtTime(.15, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + .5);
+        o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .5); } catch (e) {}
+    }
+    function mostrar(novas) {
+      if (caixa) caixa.remove();
+      caixa = document.createElement("div"); caixa.className = "twAviso"; caixa.setAttribute("role", "alert");
+      const linhas = novas.slice(0, 5).map(r => `<li><b>${esc(r.numero)}</b> · ${esc(r.cliente)} <span>${r.status === "Nova" ? "nova, de " + esc(r.vendedor) : "alteração pedida por " + esc(r.vendedor)}</span></li>`).join("");
+      const perm = "Notification" in window && Notification.permission === "default";
+      caixa.innerHTML = `<button class="twX" title="Fechar">✕</button><h4>🔔 ${novas.length > 1 ? novas.length + " solicitações chegaram" : "Chegou solicitação"}</h4><ul>${linhas}</ul>
+        <div class="twAvAc"><a href="demandas.html" class="twAvPri">Ver na fila</a>${perm ? '<button class="twAvNot">Avisar também no Windows</button>' : ""}</div>`;
+      document.body.appendChild(caixa);
+      caixa.querySelector(".twX").onclick = () => { marcar(); caixa.remove(); caixa = null; };
+      caixa.querySelector(".twAvPri").onclick = () => marcar();
+      const bn = caixa.querySelector(".twAvNot"); if (bn) bn.onclick = () => Notification.requestPermission().then(() => bn.remove());
+      bip();
+      if (document.hidden && "Notification" in window && Notification.permission === "granted") {
+        try { const n = new Notification("Twist · " + (novas.length > 1 ? novas.length + " solicitações novas" : "Solicitação " + novas[0].numero), { body: novas.map(r => `${r.cliente} (${r.vendedor})`).join("\n"), tag: "twistSol" });
+          n.onclick = () => { window.focus(); location.href = "demandas.html"; }; } catch (e) {}
+      }
+    }
+    function marcar() { const v = vistos(); ultimo.forEach(r => v.add(chave(r))); guardar("twistAvisosVistos", JSON.stringify([...v].slice(-500))); }
+    async function checar() {
+      if (!ehMkt() || (await P.estado()) !== "ok") return;
+      let lst; try { lst = await P.listar(); } catch (e) { return; }
+      ultimo = lst.filter(pendente); badge(ultimo.length);
+      const v = vistos(), novas = ultimo.filter(r => !v.has(chave(r)));
+      if (novas.length) {
+        if (PAG === "demandas.html") { marcar(); window.dispatchEvent(new CustomEvent("twist:novas")); bip(); }   // já está na fila: só atualiza
+        else mostrar(novas);
+      }
+    }
+    return { checar, marcar };
+  })();
+
+  window.TwistAcesso = { perfil, ehMkt, ehVend, escolherPerfil, esc, avisos: AV };
 
   const p = perfil();
   if (p && !permitida(p.tipo)) { location.replace("solicitacao.html"); return; }
@@ -296,6 +362,7 @@
   pronto(() => {
     if (p && p.tipo === "vend" && PAG === "index.html") document.body.classList.add("modoVendedor");
     montarMenu(); abas360();
+    if (p && p.tipo === "mkt") { setTimeout(AV.checar, 1500); setInterval(AV.checar, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) AV.checar(); }); }
     if (!p) escolherPerfil(false);
   });
 })();
