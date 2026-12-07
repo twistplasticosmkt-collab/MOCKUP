@@ -131,27 +131,15 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     <h2>1. Cliente</h2>
     <input id="cliente" type="text" placeholder="Nome do cliente" style="width:100%">
     <h2 style="margin-top:16px">2. Logo</h2>
-    <div id="drop" class="dropz" tabindex="0">Arraste a logo aqui, clique para escolher<br>ou aperte <b>Ctrl+V</b><br><small>Pode ser foto do cartão de visita ou da fachada</small><input type="file" id="arq" accept="image/*,.pdf,application/pdf" hidden></div>
-    <div id="origBox" hidden>
-      <div class="selwrap"><canvas id="origCv"></canvas><canvas id="selO"></canvas></div>
-      <p class="note" style="margin-top:4px">Cartão ou fachada com muita coisa? Arraste um retângulo em volta da logo.</p>
-      <div class="row" style="gap:6px"><button class="btn mini" id="bCortar" disabled>Usar só esta área</button><button class="btn mini" id="bDescortar" hidden>Usar a imagem inteira</button><button class="btn mini" id="bIA" title="Redesenha a logo 2D chapada (fachada, 3D, foto) · Recraft ~US$ 0,04">✨ Tratar com IA</button></div>
-    </div>
+    <div id="drop" class="dropz" tabindex="0">Arraste a logo aqui, clique para escolher<br>ou aperte <b>Ctrl+V</b><input type="file" id="arq" accept="image/*,.pdf,application/pdf" hidden></div>
+    <p class="note" style="margin-top:4px">Logo de cartão de visita, fachada, 3D ou com texto pequeno? Prepare no <a href="melhorar.html?modo=clean">Twist Logo AI → LOGO CLEAN</a> e ela chega aqui pronta, com as opções.</p>
     <label class="chk"><input type="checkbox" id="tratar" checked> Tratar a logo (tira fundo, sombra e brilho)</label>
     <p class="note">A logo na Linha Clean é sempre <b>preta</b>.</p>
-
     <h2 style="margin-top:14px">3. Tamanho</h2>
     <div class="rng" style="margin:0"><label for="tam">Tamanho</label><input type="range" id="tam" min="30" max="100" value="100"><output id="oTam">100%</output></div>
     <p class="note" id="medida">Área máxima: 45 × 12 mm</p>
-
-    <div id="textoBox" hidden>
-      <h2 style="margin-top:14px">4. Texto da logo</h2>
-      <div id="aviso" class="aviso"></div>
-      <label class="campo">Nome (como deve sair)<input id="tNome" type="text" placeholder="Nome da empresa"></label>
-      <label class="campo">Telefone<input id="tTel" type="text" placeholder="(47) 99999-9999"></label>
-      <div class="row" style="gap:6px;margin-top:6px"><button class="btn mini" id="bLer">Ler texto da logo</button><span class="note" id="lerSt" style="margin:0"></span></div>
-    </div>
-
+    <div id="aviso" class="aviso" hidden></div>
+    <a class="btn mini" id="bLevarAI" href="melhorar.html?modo=clean" hidden style="margin-top:6px">Preparar no Twist Logo AI</a>
     <button class="btn pri" id="gerar" style="width:100%;margin-top:14px" disabled>Baixar PDF</button>
     <p class="note">Cada opção marcada sai com as 2 páginas do espelho (Rodo Dry, Articulado, Eco, LT Plus, LT Pequeno e telas de mictório).</p>
   </div>
@@ -171,6 +159,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 <div class="toast" id="toast"></div>
 
 <script src="logoai-motor.js"></script>
+<script src="logoclean.js"></script>
 <script>
 const $=id=>document.getElementById(id), LM=window.LogoMotor;
 const A4W=595.276,A4H=841.89,K=1653/A4W;
@@ -182,13 +171,12 @@ const AREAS=[
   [1,123.8,197.6,13.3,46.5,"v"],[1,180.6,425.6,13.0,46.5,"v"], // LT Plus e LT Pequeno: marcação em pé, logo girada
   [1,91.4,726.0,50.4,13.3],[1,270.8,726.0,50.4,13.3],[1,450.2,726.0,50.4,13.3]   // telas: morango, tutti fruti, citronela
 ];
-const COR_LOGO="#141414", MM_W=45, MM_H=11.98, LETRA_MIN=1.5;          // letra mínima no clichê, em mm
-const FONTE='900 100px "Arial Black", "Arial", Helvetica, sans-serif';  // fonte padrão das propostas
-let pag=null, orig=null, corte=null, iaCv=null, base=null, analise=null, versoes=[], verAtual=0;
+const COR_LOGO="#000000", MM_W=45, MM_H=11.98;
+let pag=null, orig=null, base=null, versoes=[], verAtual=0;
 let tt;function toast(m){const e=$("toast");e.textContent=m;e.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>e.classList.remove("on"),2400);}
 const carregar=src=>new Promise((ok,erro)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=erro;i.src=src;});
 const novo=(w,h)=>LM.novoCanvas(Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));
-const fmt=v=>v.toFixed(1).replace(".",","),fmm=v=>(Math.floor(v*10+1e-9)/10).toFixed(1).replace(".",",");
+const fmt=v=>v.toFixed(1).replace(".",",");
 async function iniciar(){
   try{const r=await fetch("imagens/clean.json",{cache:"no-cache"});if(!r.ok)throw 0;const j=await r.json();pag=[await carregar(j["p1.jpg"]),await carregar(j["p2.jpg"])];}
   catch(e){$("st").textContent="Não achei imagens/clean.json no site";return;}
@@ -196,12 +184,12 @@ async function iniciar(){
 }
 
 /* ---------- entrada ---------- */
+const LC=window.LogoClean;
+let fonteOrig=null;
 async function lerArquivo(f){
   if(!f)return;
   try{orig=await LM.lerArquivo(f);}catch(e){return toast("Não consegui abrir: "+e.message);}
-  corte=null;iaCv=null;$("tNome").value="";$("tTel").value="";$("lerSt").textContent="";
-  $("origBox").hidden=false;$("bDescortar").hidden=true;desenharOrig();
-  processar();lerTexto(true);
+  fonteOrig=orig;processar();
 }
 $("drop").addEventListener("click",()=>$("arq").click());
 $("arq").addEventListener("change",e=>{lerArquivo(e.target.files[0]);e.target.value="";});
@@ -209,170 +197,46 @@ $("drop").addEventListener("dragover",e=>{e.preventDefault();$("drop").classList
 $("drop").addEventListener("dragleave",()=>$("drop").classList.remove("on"));
 $("drop").addEventListener("drop",e=>{e.preventDefault();$("drop").classList.remove("on");lerArquivo(e.dataTransfer.files[0]);});
 document.addEventListener("paste",e=>{const it=[...((e.clipboardData||{}).items||[])].find(i=>i.type.startsWith("image/"));if(it){e.preventDefault();lerArquivo(it.getAsFile());}});
-
-/* ---------- recorte da logo no cartão/fachada ---------- */
-let sel=null,arr=null;
-function desenharOrig(){const c=$("origCv"),k=Math.min(1,900/Math.max(orig.width,orig.height));c.width=Math.round(orig.width*k);c.height=Math.round(orig.height*k);c.getContext("2d").drawImage(orig,0,0,c.width,c.height);desenharSel();}
-function desenharSel(){const s=$("selO"),c=$("origCv");s.width=c.width;s.height=c.height;const g=s.getContext("2d"),k=c.width/orig.width,lw=Math.max(2,c.width/300);
-  if(corte){const [x,y,w,h]=corte.map(v=>v*k);g.fillStyle="#0007";g.fillRect(0,0,s.width,s.height);g.clearRect(x,y,w,h);g.strokeStyle="#1a9c55";g.lineWidth=lw;g.strokeRect(x,y,w,h);}
-  if(sel){g.setLineDash([lw*4,lw*3]);g.strokeStyle="#c8102e";g.lineWidth=lw*1.4;g.strokeRect(...sel);}
-  $("bCortar").disabled=!sel;}
-const pos=e=>{const s=$("selO"),r=s.getBoundingClientRect();return[(e.clientX-r.left)*s.width/r.width,(e.clientY-r.top)*s.height/r.height];};
-$("selO").addEventListener("pointerdown",e=>{arr=pos(e);$("selO").setPointerCapture(e.pointerId);});
-$("selO").addEventListener("pointermove",e=>{if(!arr)return;const p=pos(e);sel=[Math.min(arr[0],p[0]),Math.min(arr[1],p[1]),Math.abs(p[0]-arr[0]),Math.abs(p[1]-arr[1])];desenharSel();});
-$("selO").addEventListener("pointerup",()=>{arr=null;if(sel&&(sel[2]<6||sel[3]<6))sel=null;desenharSel();});
-$("bCortar").addEventListener("click",()=>{const k=$("origCv").width/orig.width;corte=sel.map(v=>v/k);sel=null;iaCv=null;$("bDescortar").hidden=false;desenharSel();processar();lerTexto(true);});
-$("bDescortar").addEventListener("click",()=>{corte=null;iaCv=null;$("bDescortar").hidden=true;desenharSel();processar();lerTexto(true);});
-function fonte(){if(iaCv)return iaCv;if(!corte)return orig;const [x,y,w,h]=corte.map(Math.round),c=novo(w,h);c.getContext("2d").drawImage(orig,x,y,w,h,0,0,w,h);return c;}
-
-/* ---------- tratamento: logo preta, limpa ---------- */
-function aparar(c){const W=c.width,H=c.height,d=c.getContext("2d").getImageData(0,0,W,H).data;let x0=W,y0=H,x1=-1,y1=-1;
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(d[(y*W+x)*4+3]>20){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
-  if(x1<0)return null;const o=novo(x1-x0+1,y1-y0+1);o.getContext("2d").drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return o;}
 function pintar(c){const o=novo(c.width,c.height),g=o.getContext("2d");g.drawImage(c,0,0);g.globalCompositeOperation="source-in";g.fillStyle=COR_LOGO;g.fillRect(0,0,o.width,o.height);return o;}
 function processar(){
   if(!orig)return;
-  const src=LM.montarFonte(fonte(),{});let out=null;
+  const src=LM.montarFonte(orig,{});let out=null;
   if($("tratar").checked){const cfg=Object.assign(LM.configPadrao(),{modo:"preta",corUnica:COR_LOGO,ladoPx:1600});const A=LM.analisar(src,cfg),pal=LM.paletaAuto(A);
     pal.forEach(p=>{const [r,g,b]=p.c,l=0.299*r+0.587*g+0.114*b,cr=Math.max(r,g,b)-Math.min(r,g,b);if(l>215&&cr<28&&pal.some(q=>q!==p&&!q.fora))p.fora=true;});
     const R=LM.renderizar(A,pal,cfg);out=R&&R.canvas;}
   else{const c=novo(src.width,src.height),g=c.getContext("2d");g.drawImage(src,0,0);const id=g.getImageData(0,0,c.width,c.height),d=id.data;
     for(let k=0;k<d.length;k+=4){const m=Math.min(d[k],d[k+1],d[k+2]);if(m>238)d[k+3]=0;else if(m>210)d[k+3]=Math.round(d[k+3]*(238-m)/28);}g.putImageData(id,0,0);out=pintar(c);}
-  base=out?aparar(out):null;versoes=[];
-  if(!base){toast("Não sobrou nada da logo: tente recortar a área ou desmarcar Tratar");versoes=[];montarVersoes();desenhar();return;}
-  analise=analisarTexto(base);montarVersoes();
+  base=out?LC.aparar(out):null;
+  if(!base){toast("Não sobrou nada da logo: desmarque Tratar ou prepare no Twist Logo AI");versoes=[];desenharVersoes();desenhar();return;}
+  const r=LC.opcoes(base,{mmPx:mmPorPx});
+  versoes=r.versoes;versoes.forEach(v=>v.incluir=r.precisa?v.id==="limpa":v.id==="orig");if(!versoes.some(v=>v.incluir))versoes[0].incluir=true;
+  verAtual=Math.max(0,versoes.findIndex(v=>v.incluir));mostrarAviso(r);desenharVersoes();desenhar();
 }
 $("tratar").addEventListener("change",processar);
-
-/* ---------- tamanho das letras ----------
-   separa a logo em pedaços (componentes), junta os pedaços em linhas de texto e mede a altura das letras
-   no tamanho real do clichê. Pedaços que não são texto viram o "símbolo". */
 function mmPorPx(c){const a=AREAS[0],[,,lw]=caixa(a,c);return lw/c.width*(MM_W/a[3]);}
-function componentes(c,maxLado){
-  const k=Math.min(1,(maxLado||1000)/Math.max(c.width,c.height)),W=Math.max(1,Math.round(c.width*k)),H=Math.max(1,Math.round(c.height*k)),t=novo(W,H);t.getContext("2d").drawImage(c,0,0,W,H);
-  const d=t.getContext("2d").getImageData(0,0,W,H).data,N=W*H,lab=new Int32Array(N).fill(-1),fila=new Int32Array(N),out=[];
-  for(let p0=0;p0<N;p0++){if(lab[p0]>=0||d[p0*4+3]<128)continue;let n=0,h=0,x0=W,y0=H,x1=0,y1=0;fila[n++]=p0;lab[p0]=out.length;
-    while(h<n){const p=fila[h++],x=p%W,y=(p-x)/W;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
-      for(const q of [x>0?p-1:-1,x<W-1?p+1:-1,p-W,p+W]){if(q<0||q>=N||lab[q]>=0||d[q*4+3]<128)continue;lab[q]=out.length;fila[n++]=q;}}
-    out.push({x:x0/k,y:y0/k,w:(x1-x0+1)/k,h:(y1-y0+1)/k,n:n/(k*k)});}
-  const area=c.width*c.height;return out.filter(o=>o.n>area*0.00008);
-}
-function analisarTexto(c){
-  const cs=componentes(c).sort((a,b)=>a.x-b.x),usado=new Set(),linhas=[];
-  // linha de texto: 3 ou mais pedaços de altura parecida, lado a lado, na mesma faixa de altura
-  for(let i=0;i<cs.length;i++){if(usado.has(i))continue;const g=[i];let ult=cs[i];
-    for(let j=i+1;j<cs.length;j++){if(usado.has(j))continue;const o=cs[j],ref=ult;
-      const sobre=Math.min(ref.y+ref.h,o.y+o.h)-Math.max(ref.y,o.y),hm=Math.min(ref.h,o.h),razao=Math.max(ref.h,o.h)/Math.max(1,hm),gap=o.x-(ref.x+ref.w);
-      if(sobre>hm*0.5&&razao<2.6&&gap<Math.max(ref.h,o.h)*1.6&&gap>-ref.w*0.5){g.push(j);ult=o;}}
-    if(g.length>=3){g.forEach(k=>usado.add(k));const ps=g.map(k=>cs[k]),hs=ps.map(p=>p.h).sort((a,b)=>a-b);
-      const x0=Math.min(...ps.map(p=>p.x)),y0=Math.min(...ps.map(p=>p.y)),x1=Math.max(...ps.map(p=>p.x+p.w)),y1=Math.max(...ps.map(p=>p.y+p.h));
-      linhas.push({x:x0,y:y0,w:x1-x0,h:y1-y0,letra:hs[Math.floor(hs.length*0.6)]});}}
-  // símbolo: os pedaços que sobraram, juntando o que se encosta; fica o maior
-  let blocos=cs.filter((_,i)=>!usado.has(i)).map(o=>({x:o.x,y:o.y,w:o.w,h:o.h}));
-  let mudou=true;while(mudou){mudou=false;for(let i=0;i<blocos.length&&!mudou;i++)for(let j=i+1;j<blocos.length&&!mudou;j++){const a=blocos[i],b=blocos[j],m=Math.max(a.h,b.h)*0.15;
-    if(a.x-m<b.x+b.w&&b.x-m<a.x+a.w&&a.y-m<b.y+b.h&&b.y-m<a.y+a.h){const x0=Math.min(a.x,b.x),y0=Math.min(a.y,b.y);blocos[i]={x:x0,y:y0,w:Math.max(a.x+a.w,b.x+b.w)-x0,h:Math.max(a.y+a.h,b.y+b.h)-y0};blocos.splice(j,1);mudou=true;}}}
-  blocos.sort((a,b)=>b.w*b.h-a.w*a.h);
-  const simb=blocos.find(b=>b.h>c.height*0.25&&b.w*b.h>c.width*c.height*0.03)||null;
-  return {linhas,simbolo:simb};
-}
-function letrasMm(c,an){const k=mmPorPx(c);return an.linhas.map(l=>({...l,mm:l.letra*k})).sort((a,b)=>a.mm-b.mm);}
+function mostrarAviso(r){const av=$("aviso");av.hidden=false;$("bLevarAI").hidden=!r.precisa;
+  if(!r.temTexto){av.className="aviso ok";av.textContent="Não encontrei texto na logo. Se tiver, confira na prévia.";}
+  else if(r.precisa){av.className="aviso mal";av.innerHTML=`Texto pequeno demais para o clichê: a menor letra fica com <b>${LC.fmm(r.menor.mm)} mm</b> (mínimo ${LC.fmm(LC.LETRA_MIN)} mm). Para montar a opção com o nome ou o telefone na fonte padrão, prepare no Twist Logo AI.`;}
+  else{av.className="aviso ok";av.innerHTML=`Texto OK: a menor letra fica com <b>${LC.fmm(r.menor.mm)} mm</b>.`;}}
+// leva a logo para o Twist Logo AI (modo LOGO CLEAN)
+$("bLevarAI").addEventListener("click",e=>{if(!fonteOrig)return;try{const k=Math.min(1,1600/Math.max(fonteOrig.width,fonteOrig.height)),c=novo(fonteOrig.width*k,fonteOrig.height*k);c.getContext("2d").drawImage(fonteOrig,0,0,c.width,c.height);localStorage.setItem("twistLogoParaAI",JSON.stringify({quando:Date.now(),img:c.toDataURL("image/jpeg",0.92),cliente:$("cliente").value,modo:"clean"}));}catch(err){}});
 
-/* ---------- propostas na fonte padrão ---------- */
-function textoCanvas(txt,alturaCaixa){ // texto em uma linha, preto, recortado
-  const g0=novo(10,10).getContext("2d");g0.font=FONTE.replace("100px",alturaCaixa+"px");const w=Math.ceil(g0.measureText(txt).width)+alturaCaixa*0.2;
-  const c=novo(w,alturaCaixa*1.4),g=c.getContext("2d");g.font=FONTE.replace("100px",alturaCaixa+"px");g.fillStyle=COR_LOGO;g.textBaseline="alphabetic";g.fillText(txt,alturaCaixa*0.1,alturaCaixa*1.05);return aparar(c);
-}
-function compor(partes,gapRel){ // partes lado a lado, centradas na altura, proporção da marcação
-  const H=600,ps=partes.filter(Boolean).map(p=>({c:p.c,h:H*p.alt}));if(!ps.length)return null;
-  const ws=ps.map(p=>p.c.width*p.h/p.c.height),gap=H*(gapRel||0.18),W=ws.reduce((a,b)=>a+b,0)+gap*(ps.length-1);
-  const c=novo(W,H),g=c.getContext("2d");g.imageSmoothingQuality="high";let x=0;ps.forEach((p,i)=>{g.drawImage(p.c,x,(H-p.h)/2,ws[i],p.h);x+=ws[i]+gap;});return aparar(c);
-}
-function recorte(c,b){const o=novo(b.w,b.h);o.getContext("2d").drawImage(c,b.x,b.y,b.w,b.h,0,0,b.w,b.h);return aparar(o);}
-function capMm(c,altLetraPx){return altLetraPx*mmPorPx(c);}
-function montarVersoes(){
-  const antes=versoes.filter(v=>v.mexido).map(v=>({id:v.id,incluir:v.incluir}));versoes=[];
-  if(!base){desenharVersoes();return;}
-  const ls=letrasMm(base,analise),menor=ls[0];
-  versoes.push({id:"orig",nome:"Logo do cliente",c:base,obs:menor?`menor letra: ${fmm(menor.mm)} mm`:"sem texto detectado",ruim:menor&&menor.mm<LETRA_MIN});
-  const nome=$("tNome").value.trim(),tel=$("tTel").value.trim();
-  const precisa=menor&&menor.mm<LETRA_MIN;
-  // proposta 1: símbolo + nome
-  if(nome){const simb=analise.simbolo?recorte(base,analise.simbolo):null,t=textoCanvas(nome.toUpperCase(),200);
-    const c=simb?compor([{c:simb,alt:1},{c:t,alt:0.62}]):compor([{c:t,alt:1}]);
-    if(c){const mm=capMm(c,(simb?0.62:1)*600);versoes.push({id:"p1",nome:simb?"Símbolo + nome":"Nome na fonte padrão",c,obs:`letra: ${fmm(mm)} mm`,ruim:mm<LETRA_MIN});}}
-  // logo sem as linhas de texto pequenas demais
-  let limpa=base;
-  if(precisa){const c=novo(base.width,base.height),g=c.getContext("2d");g.drawImage(base,0,0);
-    for(const l of ls)if(l.mm<LETRA_MIN){const m=l.h*0.15;g.clearRect(l.x-m,l.y-m,l.w+2*m,l.h+2*m);}
-    limpa=aparar(c)||base;
-    if(limpa!==base){const ls2=letrasMm(limpa,analisarTexto(limpa));versoes.push({id:"limpa",nome:"Logo sem o texto pequeno",c:limpa,obs:ls2.length?`menor letra: ${fmm(ls2[0].mm)} mm`:"sem texto pequeno",ruim:ls2.length&&ls2[0].mm<LETRA_MIN});}}
-  // proposta 2: logo + telefone
-  if(tel){const t=textoCanvas(tel,200),c=compor([{c:limpa,alt:1},{c:t,alt:0.42}]);
-    if(c){const mm=capMm(c,0.42*600);
-      versoes.push({id:"p2",nome:"Logo + telefone",c,obs:`telefone: ${fmm(mm)} mm`,ruim:mm<LETRA_MIN});}}
-  // padrão: logo do cliente quando o texto cabe; quando não cabe, a melhor proposta (símbolo + nome, ou a logo sem o texto pequeno)
-  const melhor=precisa?(versoes.find(v=>v.id==="p1")||versoes.find(v=>v.id==="limpa")):null;
-  versoes.forEach(v=>{const a=antes.find(o=>o.id===v.id);if(a){v.incluir=a.incluir;v.mexido=true;}else v.incluir=precisa?v===melhor:v.id==="orig";});
-  if(!versoes.some(v=>v.incluir))versoes[0].incluir=true;
-  if(verAtual>=versoes.length)verAtual=0;
-  if(precisa&&antes.length<=1&&versoes.length>1)verAtual=1;
-  $("textoBox").hidden=false;
-  const av=$("aviso");
-  if(!ls.length){av.className="aviso ok";av.textContent="Não encontrei texto na logo. Se tiver, confira na prévia.";}
-  else if(precisa){av.className="aviso mal";av.innerHTML=`Texto pequeno demais para o clichê: a menor letra fica com <b>${fmm(menor.mm)} mm</b> (mínimo ${fmt(LETRA_MIN)} mm). `+(nome||tel?"Veja as outras opções ao lado.":"Confira o nome e o telefone abaixo para o sistema montar outra opção.");}
-  else{av.className="aviso ok";av.innerHTML=`Texto OK: a menor letra fica com <b>${fmm(menor.mm)} mm</b>.`;}
-  desenharVersoes();desenhar();
-}
-let tmrV;for(const id of ["tNome","tTel"])$(id).addEventListener("input",()=>{clearTimeout(tmrV);tmrV=setTimeout(montarVersoes,350);});
 function desenharVersoes(){
-  const el=$("versoes");el.innerHTML="";$("verCard").hidden=versoes.length<1;
+  const el=$("versoes");el.innerHTML="";$("verCard").hidden=versoes.length<2;
   versoes.forEach((v,i)=>{const b=document.createElement("div");b.className="ver"+(i===verAtual?" on":"");
     const im=document.createElement("div");im.className="im";const cv=novo(v.c.width,v.c.height);cv.getContext("2d").drawImage(v.c,0,0);im.append(cv);
-    const t=document.createElement("b");t.textContent=(i===0?"":"Opção "+(i+1)+": ")+v.nome;const o=document.createElement("small");o.textContent=v.obs;if(v.ruim)o.style.color="#b4231f";
-    const lb=document.createElement("label");const ck=document.createElement("input");ck.type="checkbox";ck.checked=!!v.incluir;ck.addEventListener("click",e=>e.stopPropagation());ck.addEventListener("change",()=>{v.incluir=ck.checked;v.mexido=true;atualizarBotao();});lb.append(ck," vai no PDF");lb.addEventListener("click",e=>e.stopPropagation());
+    const t=document.createElement("b");t.textContent=(i===0?"":"Opção "+(i+1)+": ")+v.nome;const o=document.createElement("small");o.textContent=v.obs||"";if(v.ruim)o.style.color="#b4231f";
+    const lb=document.createElement("label");const ck=document.createElement("input");ck.type="checkbox";ck.checked=!!v.incluir;ck.addEventListener("change",()=>{v.incluir=ck.checked;atualizarBotao();desenhar();});lb.append(ck," vai no PDF");lb.addEventListener("click",e=>e.stopPropagation());
     b.append(im,t,o,lb);b.addEventListener("click",()=>{verAtual=i;desenharVersoes();desenhar();});el.append(b);});
   atualizarBotao();
 }
 function atualizarBotao(){$("gerar").disabled=!versoes.some(v=>v.incluir);}
-
-/* ---------- ler o texto da logo (OCR no navegador) ---------- */
-let tess=null;
-async function lerTexto(auto){
-  if(!orig)return;const st=$("lerSt");
-  if($("tNome").value||$("tTel").value){if(auto)return;}
-  st.textContent="lendo o texto…";
-  try{
-    if(!window.Tesseract){await new Promise((ok,erro)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";s.onload=ok;s.onerror=()=>erro(new Error("sem internet para o leitor"));document.head.appendChild(s);});}
-    if(!tess)tess=await Tesseract.createWorker("por");
-    const src=fonte(),k=Math.max(1,1400/Math.max(src.width,src.height)),c=novo(src.width*k,src.height*k),g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(src,0,0,c.width,c.height);
-    const {data}=await tess.recognize(c);
-    let linhas=(data.lines||[]).map(l=>({t:(l.text||"").trim(),h:l.bbox?l.bbox.y1-l.bbox.y0:0,conf:l.confidence||0}));
-    if(!linhas.length)linhas=(data.text||"").split("\n").map(t=>({t:t.trim(),h:0,conf:50}));
-    linhas=linhas.filter(l=>l.t.replace(/[^\p{L}\p{N}]/gu,"").length>=2);
-    const reTel=/(\(?\d{2}\)?\s*)?9?\s?\d{4}[\s.-]?\d{4}/;
-    const tel=linhas.map(l=>l.t.match(reTel)).find(Boolean);
-    const nomes=linhas.filter(l=>!reTel.test(l.t)&&!/@|www|\.com|rua|av\.|avenida/i.test(l.t)).sort((a,b)=>b.h-a.h||b.conf-a.conf);
-    if(nomes[0]&&!$("tNome").value)$("tNome").value=nomes[0].t.replace(/[|_~]/g,"").replace(/\s+/g," ").trim();
-    if(tel&&!$("tTel").value)$("tTel").value=tel[0].trim();
-    st.textContent=nomes[0]||tel?"lido · confira antes de usar":"não consegui ler: digite o nome e o telefone";
-    montarVersoes();
-  }catch(e){st.textContent="não consegui ler ("+e.message+"): digite o nome e o telefone";}
-}
-$("bLer").addEventListener("click",()=>lerTexto(false));
-
-/* ---------- IA (Recraft) para fachada / 3D ---------- */
-$("bIA").addEventListener("click",async()=>{
-  if(!orig)return;const b=$("bIA");b.disabled=true;b.textContent="IA trabalhando…";
-  try{let src=fonte();if(Math.min(src.width,src.height)<256){const k=256/Math.min(src.width,src.height),r=novo(src.width*k,src.height*k);r.getContext("2d").drawImage(src,0,0,r.width,r.height);src=r;}
-    const c=novo(src.width,src.height),g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(src,0,0);
-    const r=await fetch("api/recraft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({acao:"achatar",imagem:c.toDataURL("image/png"),cor:"preta",forca:0.55})});
-    if(r.status===404)throw new Error("a função api/recraft não está no site");
-    const o=await r.json();if(!r.ok)throw new Error(o.erro||("erro "+r.status));
-    iaCv=await new Promise((ok,erro)=>{const i=new Image();i.onload=()=>{const k=novo(i.naturalWidth,i.naturalHeight);k.getContext("2d").drawImage(i,0,0);ok(k);};i.onerror=erro;i.src=o.imagem;});
-    processar();toast("Logo redesenhada pela IA: confira as letras");
-  }catch(e){toast("IA: "+e.message);}
-  b.disabled=false;b.textContent="✨ Tratar com IA";
-});
+// chegou do Twist Logo AI?
+async function receberDoAI(){const pac=await LC.receber();if(!pac){if(/de=ai/.test(location.search)){$("aviso").hidden=false;$("aviso").className="aviso mal";$("aviso").textContent="A logo não chegou do Twist Logo AI. Volte lá e clique de novo em Enviar para a Linha Clean, ou baixe o PNG e arraste aqui.";}return;}
+  versoes=pac.versoes;if(!versoes.some(v=>v.incluir))versoes[0].incluir=true;base=versoes[0].c;verAtual=Math.max(0,versoes.findIndex(v=>v.incluir));
+  if(pac.cliente&&!$("cliente").value)$("cliente").value=pac.cliente;
+  $("aviso").hidden=false;$("aviso").className="aviso ok";$("aviso").textContent="Logo recebida do Twist Logo AI"+(versoes.length>1?` com ${versoes.length} opções. Marque as que vão no PDF.`:".");
+  desenharVersoes();desenhar();toast("Logo recebida do Twist Logo AI");}
 
 /* ---------- posição nas marcações ---------- */
 function caixa(a,lg){
@@ -399,7 +263,7 @@ function desenhar(){
   const m=medidaMm(lg);$("medida").textContent=m?`Logo: ${fmt(m[0])} × ${fmt(m[1])} mm (máximo 45 × 12 mm)`:"Área máxima: 45 × 12 mm";
   $("st").textContent=lg?(versoes[verAtual]?versoes[verAtual].nome:""):"suba a logo para ver no rodo";atualizarBotao();
 }
-$("tam").addEventListener("input",()=>{$("oTam").textContent=$("tam").value+"%";if(base)montarVersoes();else desenhar();});
+$("tam").addEventListener("input",()=>{$("oTam").textContent=$("tam").value+"%";desenhar();});
 $("cliente").addEventListener("input",desenhar);
 
 /* ---------- PDF: fundo em JPEG + logo por cima, sem perda; uma dupla de páginas por opção ---------- */
@@ -444,8 +308,9 @@ async function gerarPdf(){
   finally{btn.textContent="Baixar PDF";atualizarBotao();}
 }
 $("gerar").addEventListener("click",gerarPdf);
-iniciar();
+iniciar().then(receberDoAI);
 </script>
+<script src="twist-acesso.js"></script>
 <script src="tutorial.js"></script>
 </body>
 </html>

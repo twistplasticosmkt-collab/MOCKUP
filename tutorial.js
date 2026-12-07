@@ -3,6 +3,7 @@
 (function(){
   const PASSOS = {
     gerador: [
+      { s: "#solBan", t: "Solicitação", x: "Quando você abre uma solicitação pela fila, ela aparece aqui: vendedor, garrafas, cores, observação e as logos. O PDF salva direto na pasta do cliente." },
       { t: "Bem-vindo ao Gerador de Mockup", x: "Em poucos passos você monta o espelho de layout do cliente e baixa o PDF pronto, com as páginas de cores e de medidas. Vamos ver como funciona." },
       { s: "#cliente", t: "1. Cliente", x: "Digite o nome do cliente. Ele sai no topo de todas as páginas e no nome do PDF, junto com a data de hoje." },
       { s: "#drop0", t: "2. Logo do cliente", x: "Arraste a logo aqui, clique para escolher o arquivo ou copie a imagem e aperte Ctrl+V com o mouse em cima. Use a logo já tratada: sem fundo e em 2D." },
@@ -37,22 +38,29 @@
       { s: "#bLote", t: "Lote", x: "Várias logos de uma vez: processa todas, mostra o que precisa conferir, pode usar a IA nas difíceis e baixa tudo num ZIP com os nomes originais." }
     ],
     solicitacao: [
-      { t: "Solicitações de arte", x: "Aqui o vendedor pede a arte do cliente. Tudo o que você enviar vai direto para a planilha do marketing, com a logo salva no Drive." },
-      { s: "#vend", t: "1. Seu nome", x: "Escolha o seu nome na lista. O sistema lembra neste computador. A lista vem da aba Vendedores da planilha." },
-      { s: "#cliente", t: "2. Cliente", x: "O nome do cliente ou da empresa." },
-      { s: "#drop", t: "3. Logos", x: "Arraste as logos que o cliente mandou (pode ser mais de uma: logo 1, logo 2…), clique para escolher ou cole com Ctrl+V. Foto, print, PNG, JPG, SVG ou PDF, até 3 MB no total. O ✕ tira uma logo." },
-      { s: "#prods", t: "4. Garrafas e cores", x: "Escolha a linha (Fitness ou Clean), marque todas as garrafas que o cliente quer e, em cada uma, clique em todas as cores (pode mais de uma). No resumo aparecem as fotos das peças escolhidas. Na Linha Clean, escreva a cor." },
-      { s: "#padroes", t: "6. Padrão da arte", x: "Fitness: logo colorida ou de 1 cor (preta, branca ou outra). Clean: A (nome + contato), B (símbolo + nome + contato) ou C (só o nome)." },
-      { s: "#impressao", t: "7. Impressão", x: "Serigrafia, Digital (UV) ou Ambos." },
-      { s: "#bEnviar", t: "8. Enviar", x: "Confira o resumo e envie. Aparece o número da solicitação (ex.: SOL-0012): anote para acompanhar com o marketing." }
+      { t: "Solicitações de layout", x: "Aqui você pede o layout do cliente e acompanha os seus pedidos. Tudo fica salvo na pasta Clientes do servidor: não tem planilha." },
+      { s: "#pastaBar", t: "Pasta Clientes", x: "Na primeira vez neste computador, escolha a pasta Clientes do servidor. Depois, quando o navegador pedir, é só clicar em Liberar a pasta.", sempre: true },
+      { s: "#vendBox", t: "1. Seu nome", x: "Vem do seu perfil. Para trocar, clique no seu nome no rodapé do menu." },
+      { s: "#cliente", t: "2. Cliente", x: "O nome do cliente ou da empresa, de preferência igual ao nome da pasta dele no servidor." },
+      { s: "#drop", t: "3. Logos", x: "Arraste as logos que o cliente mandou (pode ser mais de uma), clique para escolher ou cole com Ctrl+V. Foto, print, PNG, JPG, SVG ou PDF." },
+      { s: "#prods", t: "4. Garrafas e cores", x: "Escolha a linha (Fitness ou Clean), marque as garrafas e, em cada uma, clique em todas as cores que o cliente quer." },
+      { s: "#padroes", t: "5. Padrão da arte", x: "Fitness: logo colorida ou de 1 cor. Clean: A (nome + contato), B (símbolo + nome + contato) ou C (só o nome)." },
+      { s: "#impressao", t: "6. Impressão", x: "Serigrafia, Digital (UV) ou Ambos." },
+      { s: "#bEnviar", t: "7. Enviar", x: "Confira o resumo e envie. Sai um número (ex.: SOL-0012) e o marketing já vê na fila." },
+      { s: "#abPeds", t: "Meus pedidos", x: "Aqui ficam as suas solicitações com o status. Quando o marketing salva o layout na pasta do cliente, o PDF aparece no pedido. Dá para tirar garrafas ou cores você mesmo, pedir alteração ao marketing ou copiar o pedido." }
+    ],
+    geradorVendedor: [
+      { t: "Ajustar o layout", x: "Aqui você só tira o que o cliente não quer mais: garrafas inteiras ou cores. Logo, tamanho e texto continuam com o marketing." },
+      { s: "#produtos", t: "Garrafas e cores", x: "Desmarque a garrafa para tirar ela toda, ou clique numa cor para apagá-la (clique de novo para voltar)." },
+      { s: "#gerar", t: "Baixar PDF", x: "Salva o PDF novo na pasta do cliente com \"ajuste\" no nome. Ele aparece em Meus pedidos." }
     ],
     demandas: [
-      { t: "Demandas", x: "Tudo o que os vendedores pediram, lido da planilha do marketing. Dá para acompanhar o andamento e ver no fim do mês quem pediu mais, quais garrafas e quais cores saíram mais." },
-      { s: "#fMes", t: "Mês e filtros", x: "Escolha o mês e, se quiser, filtre por vendedor, status, linha ou busque por cliente, garrafa ou número." },
-      { s: "#kpis", t: "Resumo", x: "Total de solicitações do período e quantas estão em cada status." },
-      { s: "#gVend", t: "Gráficos do mês", x: "Solicitações por vendedor, garrafas mais pedidas, cores mais pedidas, garrafa + cor, impressão e padrão da arte. Os gráficos seguem os filtros." },
-      { s: "#linhas", t: "Lista de demandas", x: "Cada solicitação com garrafas, cores, padrão, impressão e o link das logos no Drive. Mude o Status e o Responsável aqui mesmo: grava na planilha." },
-      { s: "#bCsv", t: "Baixar o mês", x: "Baixa a lista filtrada em CSV, que abre no Excel." }
+      { t: "Solicitações", x: "A fila do marketing: tudo o que os vendedores pediram, lido da pasta Clientes do servidor. Embaixo fica o painel do mês (quem pediu mais, garrafas e cores)." },
+      { s: "#pastaBar", t: "Pasta Clientes", x: "Escolha a pasta Clientes do servidor na primeira vez. Depois é só liberar quando o navegador pedir.", sempre: true },
+      { s: "#fVer", t: "Fila ou mês", x: "Fila em aberto mostra tudo o que não foi aprovado nem cancelado, de qualquer mês. Mês escolhido mostra o mês inteiro para o fechamento." },
+      { s: "#linhas", t: "Fila", x: "Clique em Abrir no gerador: a logo, o cliente, as garrafas e as cores já entram. Ao baixar o PDF, a janela abre na pasta do cliente e o sistema guarda o caminho para o vendedor achar. Linha vermelha = alteração pedida." },
+      { s: "#gVend", t: "Painel do mês", x: "Solicitações por vendedor, garrafas e cores mais pedidas, impressão e padrão. Segue os filtros lá de cima." },
+      { s: "#vendLista", t: "Vendedores", x: "A lista de nomes que aparece quando o vendedor entra no sistema. Um nome por linha." }
     ],
     melhorarClean: [
       { t: "Twist Logo AI · Linha Clean", x: "Monta a arte da Linha Clean no padrão Twist: no máximo 35 × 12 mm, preto 100% chapado, fundo transparente. Confere se a letra fica legível e se nada fecha na serigrafia antes de você aprovar." },
@@ -121,22 +129,7 @@
 
   // botao no menu
   const nav = document.querySelector("nav.menu");
-  if (nav && !nav.querySelector('[href="solicitacao.html"]') && !nav.querySelector("#bSolic")){
-    const tg = nav.querySelector("a") && !nav.querySelector("button") ? "a" : "button";
-    const ls = document.createElement(tg); ls.id = "bSolic"; ls.title = "Solicitações dos vendedores";
-    if (tg === "a") ls.href = "solicitacao.html"; else ls.addEventListener("click", () => { location.href = "solicitacao.html"; });
-    ls.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="M9 12h6M9 16h4"/></svg><span>Solicitações</span>';
-    const ref = [...nav.children].find(x => /melhorar\.html/.test(x.getAttribute("href") || x.getAttribute("onclick") || ""));
-    ref && ref.nextSibling ? nav.insertBefore(ls, ref.nextSibling) : nav.appendChild(ls);
-  }
-  if (nav && !nav.querySelector('[href="demandas.html"]') && !nav.querySelector("#bDem")){
-    const tg = nav.querySelector("a") && !nav.querySelector("button") ? "a" : "button";
-    const ld = document.createElement(tg); ld.id = "bDem"; ld.title = "Acompanhar as demandas";
-    if (tg === "a") ld.href = "demandas.html"; else ld.addEventListener("click", () => { location.href = "demandas.html"; });
-    ld.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Demandas</span>';
-    const ref = nav.querySelector('#bSolic, [href="solicitacao.html"]');
-    ref && ref.nextSibling ? nav.insertBefore(ld, ref.nextSibling) : nav.appendChild(ld);
-  }
+  // os links das paginas (por perfil) sao montados pelo twist-acesso.js
   if (nav){
     const tag = nav.querySelector("a") && !nav.querySelector("button") ? "a" : "button";
     const b = document.createElement(tag); b.id = "bTutorial"; b.title = "Como usar"; if (tag === "a") b.href = "#";
@@ -148,7 +141,7 @@
   let i = 0, veu, foco, caixa, lista;
   function visivel(el){ if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
   function abrir(){
-    const chave = pagina === "melhorar" && document.querySelector('#linhas .on[data-l="clean"]') ? "melhorarClean" : pagina;
+    const chave = pagina === "melhorar" && document.querySelector('#linhas .on[data-l="clean"]') ? "melhorarClean" : pagina === "gerador" && document.body.classList.contains("modoVendedor") ? "geradorVendedor" : pagina;
     lista = PASSOS[chave].filter(p => !p.s || p.sempre || visivel(document.querySelector(p.s)));
     i = 0;
     veu = document.createElement("div"); veu.className = "tt-veu";
@@ -196,5 +189,5 @@
   }
   window.abrirTutorial = abrir;
   let visto = false; try { visto = localStorage.getItem(CHAVE) === "1"; } catch(e){}
-  if (!visto) window.addEventListener("load", () => setTimeout(abrir, 900));
+  if (!visto) window.addEventListener("load", () => setTimeout(() => { if (window.TwistAcesso && !window.TwistAcesso.perfil()) return; if (document.body.classList.contains("modoVendedor")) { try { if (localStorage.getItem("twistTutorial_geradorVendedor")) return; localStorage.setItem("twistTutorial_geradorVendedor", "1"); } catch(e){} } abrir(); }, 900));
 })();

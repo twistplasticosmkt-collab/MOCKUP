@@ -243,6 +243,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <div id="cAviso" class="aviso" style="margin-top:8px"></div>
       <div class="aviso ok" id="cPainel" style="margin-top:6px" hidden>A logo estava em cima de um painel de cor: o painel saiu como fundo. <button class="btn mini" id="bPainel" style="margin-top:4px">O painel faz parte da logo: manter</button></div>
       <label class="campo">Padrão da arte<select id="cPadrao" style="min-height:34px"><option value="A">A · Nome + contato</option><option value="B">B · Símbolo + nome + contato</option><option value="C">C · Só o nome</option></select></label>
+      <div class="aviso mal" id="cPadraoAviso" style="margin-top:4px" hidden></div>
       <label class="campo">O que considerar da logo (observação, vai para o GPT)<textarea id="cObs" rows="2" placeholder="ex.: usar a gota como símbolo, o nome e o WhatsApp; ignorar o slogan" style="width:100%;resize:vertical;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px"></textarea></label>
       <label class="campo">Nome (como deve sair)<input id="cNome" type="text" placeholder="Nome da empresa"></label>
       <div class="mmgrid" id="cContRow" style="grid-template-columns:120px 1fr"><label>Contato<select id="cTipo" style="min-height:34px"><option value="zap">WhatsApp</option><option value="tel">Telefone</option><option value="site">Site</option><option value="insta">Instagram</option><option value="nenhum">Sem contato</option></select></label><label>&nbsp;<input id="cTel" type="text" placeholder="(47) 99999-9999"></label></div>
@@ -390,6 +391,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 <script src="logoai-motor.js"></script>
 <script src="logoclean.js"></script>
 <script src="logoai.js"></script>
+<script src="twist-acesso.js"></script>
 <script src="tutorial.js"></script>
 </body>
 </html>

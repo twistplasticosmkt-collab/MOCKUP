@@ -293,6 +293,11 @@
     if (nomeOrig) { const r1 = LC.montarPadrao(nomeOrig, linhas, area0, simbP); add("pad1", `${rot} original${cTxt}`, "padrao", r1.c, { textoCv: r1.textoCv, espMm: r1.espMm, aberto: r1.aberto, riscos, riscoOk: false, riscosTx }); }
     if (nomeTxt) { const r2 = LC.montarPadrao(LC.textoEsp(nomeTxt, 200), linhas, area0, simbP); add("pad2", `${rot} na fonte padrão${cTxt}`, "padrao", r2.c, { textoCv: r2.textoCv, espMm: r2.espMm, riscos: riscos.concat(riscosTx), riscoOk: true }); }
     if (semSimb) vs.forEach(v => { if (v.tipo === "padrao") v.obs = "a logo não tem símbolo separado: montei no padrão A · " + v.obs; });
+    // por que dois padrões podem sair iguais: avisa na tela
+    let avisoPadrao = "";
+    if (semSimb) avisoPadrao = "Padrão B: o sistema não achou um símbolo separado do nome nesta logo, então montou igual ao padrão A. Se o símbolo existir, use Tratar com IA com a observação \"usar o símbolo X\".";
+    else if (pad === "A" && !linhas.filter(Boolean).length) avisoPadrao = "Padrão A sem contato preenchido fica igual ao C (só o nome). Preencha o contato ou o texto embaixo do nome.";
+    else if (!nomeOrig && !nomeTxt) avisoPadrao = "Preencha o Nome (ou use Ler texto da logo): sem o nome o sistema não consegue montar os padrões A, B e C.";
     // linha do nome = a de letra maior; as outras são secundárias
     const porLetra = [...an.linhas].sort((a, b) => b.letra - a.letra), linhaNome = porLetra[0] || null;
     // FIEL SIMPLIFICADA: retira as linhas secundárias que não abrem no tamanho real
@@ -334,7 +339,7 @@
     const p1 = vs.find(v => v.id === "pad1"), pg = o.gpt ? vs.find(v => v.id === "orig") : null;
     const rec = (pg && !pg.ruim && !pg.vazados && !pg.aberturas ? pg : null) || (padrao && p1 && !riscos.length && !p1.ruim && p1.vazados <= 5 && !p1.aberturas ? p1 : null) || cand.find(v => !v.ruim && !v.vazados && !v.aberturas) || cand.find(v => !v.ruim && !v.vazados) || cand.find(v => !v.ruim) || cand[0] || vs[0];
     rec.recomendada = true;
-    return { versoes: vs, menor, precisa, temTexto: ls.length > 0, recomendada: rec, linhas: ls };
+    return { versoes: vs, menor, precisa, temTexto: ls.length > 0, recomendada: rec, linhas: ls, avisoPadrao, padrao: pad };
   };
 
   /* leitor de texto (gratuito, roda no navegador, baixado da internet na primeira vez) */

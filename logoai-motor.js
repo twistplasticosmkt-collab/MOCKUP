@@ -289,7 +289,7 @@
         const fundo = sm.map(v => 1 - v), Dbg = distancia(fundo, SW, SH);
         const nucleo = new Uint8Array(SW * SH); for (let p = 0; p < SW * SH; p++) nucleo[p] = Dbg[p] > rs ? 1 : 0;
         const Dn = distancia(nucleo, SW, SH);
-        const fino = new Uint8Array(SW * SH); for (let p = 0; p < SW * SH; p++) if (sm[p] && Dn[p] > rs + 0.5) { fino[p] = 1; nFinos++; }
+        const fino = new Uint8Array(SW * SH); for (let p = 0; p < SW * SH; p++) if (sm[p] && Dn[p] > rs * 1.5 + 1) { fino[p] = 1; nFinos++; } // quina não é traço fino: fica a até rs·√2 do miolo
         const Df = distancia(fino, SW, SH), add = new Uint8Array(SW * SH);
         for (let p = 0; p < SW * SH; p++) if (!sm[p] && Df[p] <= rs * 0.7) add[p] = 1;
         finos = new Uint8Array(ON);

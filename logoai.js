@@ -479,6 +479,7 @@
     const selAnt = ant ? ant.versoes[ant.sel] : null, i = selAnt ? r.versoes.findIndex(v => v.id === selAnt.id) : -1;
     r.sel = i >= 0 && ant.escolhida ? i : Math.max(0, r.versoes.indexOf(r.recomendada)); r.escolhida = !!(ant && ant.escolhida && i >= 0);
     C.clean = r;
+    $("cPadraoAviso").hidden = !r.avisoPadrao; $("cPadraoAviso").textContent = r.avisoPadrao || "";
     const am = `${String(area.w).replace(".", ",")} × ${String(area.h).replace(".", ",")} mm`;
     if (!r.temTexto) { av.className = "aviso ok"; av.textContent = `Não encontrei texto na logo. Área: ${am}.`; }
     else if (r.precisa) { av.className = "aviso mal"; av.innerHTML = `No tamanho real (${am}) a menor letra fica com <b>${LC.fmm(r.menor.mm)} mm</b>, abaixo de ${LC.fmm(LC.LETRA_MIN)} mm: não abre na serigrafia. Seguindo a regra Twist Clean, o sistema <b>retira</b> o texto secundário ou <b>aumenta</b> o nome. Veja as opções.`; }
@@ -534,7 +535,9 @@
   $("cTel").addEventListener("input", () => { delete $("cTel").dataset.auto; });
   $("cNome").addEventListener("input", () => { delete $("cNome").dataset.auto; });
   function verPadrao() { const c = $("cPadrao").value === "C"; $("cContRow").hidden = c; $("cTextoRow").hidden = c; }
-  $("cPadrao").addEventListener("change", () => { verPadrao(); try { localStorage.setItem("twistCleanPadrao", $("cPadrao").value); } catch (e) {} if (S.modo === "clean") montarClean(); });
+  // trocou o padrão: mostra a opção recomendada do novo padrão (mesmo que antes você tenha clicado em outra)
+  $("cPadrao").addEventListener("change", () => { verPadrao(); try { localStorage.setItem("twistCleanPadrao", $("cPadrao").value); } catch (e) {}
+    if (C.clean) C.clean.escolhida = false; if (S.modo === "clean") montarClean(); });
   try { const pp = localStorage.getItem("twistCleanPadrao"); if (pp) $("cPadrao").value = pp; } catch (e) {} verPadrao();
   let tmrC; for (const id of ["cNome", "cTel", "cTexto"]) $(id).addEventListener("input", () => { clearTimeout(tmrC); tmrC = setTimeout(() => { if (S.modo === "clean") montarClean(); }, 350); });
   // nome e telefone pelo nome do arquivo (ex.: "ROMAS_CLEAN__2299968-4141.jpeg" ou "ROMA'S CLEAN (22)99968-4141")
@@ -664,7 +667,7 @@
   }
   $("bGpt").addEventListener("click", async () => {
     if (!S.orig) { pedirArquivo(); return; }
-    if (prov !== "openai") { if (S.origCliente) { S.orig = S.origCliente; S.origCliente = null; S.iaGpt = false; C.fonteK = ""; } await usarIA($("bGpt"), "clean", { padrao: $("cPadrao").value, obs: $("cObs").value }); aplicarProv(); return; }
+    if (prov !== "openai") { if (S.origCliente) { S.orig = S.origCliente; S.origCliente = null; S.iaGpt = false; C.fonteK = ""; } await usarIA($("bGpt"), "clean", { padrao: $("cPadrao").value, obs: $("cObs").value, nome: $("cNome").value }); aplicarProv(); return; }
     const b = $("bGpt");
     try {
       preparar(); const base = S.origCliente && S.iaGpt ? S.origCliente : C.fonte;   // de novo: sempre parte da logo do cliente

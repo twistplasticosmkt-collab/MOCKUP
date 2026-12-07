@@ -1032,14 +1032,17 @@ $('#gerar').onclick = async () => {
   if (typeof pasta !== 'undefined' && pasta && !pastaOk){ try { pastaOk = await permissao(pasta, true); desenharPasta(); } catch(e){} }
   if ('showSaveFilePicker' in window){                  // abre a janela para escolher onde salvar o PDF
     try {
-      destino = await window.showSaveFilePicker({ id: 'pdfTwist', suggestedName: nomePdf(),
-        types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+      const G = window.TwistGerador, opc = { id: 'pdfTwist', suggestedName: nomePdf(), types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] };
+      if (G.opcoesSalvar) Object.assign(opc, G.opcoesSalvar(opc));   // solicitacao: abre direto na pasta do cliente
+      destino = await window.showSaveFilePicker(opc);
     } catch(e){ if (e && e.name === 'AbortError') return; destino = null; }
   }
   try {
     await gerarPDF(destino);
+    if (window.TwistGerador.modoVendedor){ if (window.TwistGerador.depoisSalvar) await window.TwistGerador.depoisSalvar(destino); return; }
     await backupPdf();
     await salvarPedido(true);
+    if (window.TwistGerador.depoisSalvar) await window.TwistGerador.depoisSalvar(destino);
   } catch(e){ $('#status').textContent = "Erro: " + e.message; $('#gerar').disabled = false; }
 };
 /* copia de seguranca: o PDF vai tambem para a pasta dos pedidos (subpasta "PDFs") */
@@ -1181,6 +1184,11 @@ function montarProduto(chave, prod, primeiro){
 // ganchos para o produto-novo.js (adicionar produto personalizado ou lancamento)
 window.TwistGerador = {
   CAT, est,
+  // ganchos para o gerador-sol.js (abrir solicitacao, salvar o layout na pasta do cliente)
+  receber: (f, n) => receber(f, n), aplicarPedido: p => aplicarPedido(p), lerPedidoDoPdf: f => lerPedidoDoPdf(f),
+  sincronizarProduto: k => sincronizarProduto(k), visibilidade: () => visibilidade(), agendar: () => agendar(),
+  autoTitulo: () => autoTitulo(), nomePdf: () => nomePdf(), status: t => { $('#status').textContent = t; },
+  get statusEl(){ return $('#status'); }, get ultimoPdf(){ return ultimoPdf; },
   adicionar(prod, imagens){
     CAT[prod.chave] = prod; pacotes[prod.chave] = Promise.resolve(imagens);
     for (const k of Object.keys(cacheAsset)) if (k.startsWith(prod.chave + "/")) delete cacheAsset[k];
@@ -1825,6 +1833,8 @@ document.querySelectorAll('.drop .acoes button').forEach(b => b.addEventListener
 </script>
 <script src="logoai-motor.js"></script>
 <script src="produto-novo.js"></script>
+<script src="twist-acesso.js"></script>
+<script src="gerador-sol.js"></script>
 <script src="tutorial.js"></script>
 </body>
 </html>
