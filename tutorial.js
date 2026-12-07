@@ -36,6 +36,16 @@
       { s: "#bDesfazer", t: "Desfazer e restaurar", x: "Desfaz o último ajuste (Ctrl+Z) ou volta tudo para a logo original. O original nunca é perdido." },
       { s: "#bLote", t: "Lote", x: "Várias logos de uma vez: processa todas, mostra o que precisa conferir, pode usar a IA nas difíceis e baixa tudo num ZIP com os nomes originais." }
     ],
+    solicitacao: [
+      { t: "Solicitações de arte", x: "Aqui o vendedor pede a arte do cliente. Tudo o que você enviar vai direto para a planilha do marketing, com a logo salva no Drive." },
+      { s: "#vend", t: "1. Seu nome", x: "Escolha o seu nome na lista. O sistema lembra neste computador. A lista vem da aba Vendedores da planilha." },
+      { s: "#cliente", t: "2. Cliente", x: "O nome do cliente ou da empresa." },
+      { s: "#drop", t: "3. Logo", x: "Arraste a logo que o cliente mandou, clique para escolher ou cole com Ctrl+V. Pode ser foto, print, PNG, JPG, SVG ou PDF de até 3 MB." },
+      { s: "#prods", t: "4. Garrafas e cores", x: "Escolha a linha (Fitness ou Clean), marque todas as garrafas que o cliente quer e, em cada uma, clique em todas as cores (pode mais de uma). No resumo aparecem as fotos das peças escolhidas. Na Linha Clean, escreva a cor." },
+      { s: "#padroes", t: "6. Padrão da arte", x: "Fitness: logo colorida ou de 1 cor (preta, branca ou outra). Clean: A (nome + contato), B (símbolo + nome + contato) ou C (só o nome)." },
+      { s: "#impressao", t: "7. Impressão", x: "Serigrafia, Digital (UV) ou Ambos." },
+      { s: "#bEnviar", t: "8. Enviar", x: "Confira o resumo e envie. Aparece o número da solicitação (ex.: SOL-0012): anote para acompanhar com o marketing." }
+    ],
     melhorarClean: [
       { t: "Twist Logo AI · Linha Clean", x: "Monta a arte da Linha Clean no padrão Twist: no máximo 35 × 12 mm, preto 100% chapado, fundo transparente. Confere se a letra fica legível e se nada fecha na serigrafia antes de você aprovar." },
       { s: "#linhas", t: "Linha Clean", x: "Aqui só aparece o que é da Clean. Para tratar logo de garrafa, coqueteleira ou porta whey, clique em LINHA FITNESS." },
@@ -85,7 +95,7 @@
       { s: "#bTutorial", t: "Pronto!", x: "Para ver este tutorial de novo, clique em \"Como usar\" no menu." }
     ]
   };
-  const pagina = /shakeira/i.test(location.pathname) ? "shakeira" : /portawhey/i.test(location.pathname) ? "portawhey" : /clean/i.test(location.pathname) ? "clean" : /melhorar/i.test(location.pathname) ? "melhorar" : "gerador";
+  const pagina = /solicitacao/i.test(location.pathname) ? "solicitacao" : /shakeira/i.test(location.pathname) ? "shakeira" : /portawhey/i.test(location.pathname) ? "portawhey" : /clean/i.test(location.pathname) ? "clean" : /melhorar/i.test(location.pathname) ? "melhorar" : "gerador";
   const CHAVE = "twistTutorial_" + pagina;
 
   const css = `
@@ -103,6 +113,14 @@
 
   // botao no menu
   const nav = document.querySelector("nav.menu");
+  if (nav && !nav.querySelector('[href="solicitacao.html"]') && !nav.querySelector("#bSolic")){
+    const tg = nav.querySelector("a") && !nav.querySelector("button") ? "a" : "button";
+    const ls = document.createElement(tg); ls.id = "bSolic"; ls.title = "Solicitações dos vendedores";
+    if (tg === "a") ls.href = "solicitacao.html"; else ls.addEventListener("click", () => { location.href = "solicitacao.html"; });
+    ls.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="M9 12h6M9 16h4"/></svg><span>Solicitações</span>';
+    const ref = [...nav.children].find(x => /melhorar\.html/.test(x.getAttribute("href") || x.getAttribute("onclick") || ""));
+    ref && ref.nextSibling ? nav.insertBefore(ls, ref.nextSibling) : nav.appendChild(ls);
+  }
   if (nav){
     const tag = nav.querySelector("a") && !nav.querySelector("button") ? "a" : "button";
     const b = document.createElement(tag); b.id = "bTutorial"; b.title = "Como usar"; if (tag === "a") b.href = "#";
