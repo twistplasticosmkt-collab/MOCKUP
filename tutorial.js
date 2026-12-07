@@ -39,7 +39,7 @@
     ],
     solicitacao: [
       { t: "Solicitações de layout", x: "Aqui você pede o layout do cliente e acompanha os seus pedidos. Tudo fica salvo na pasta Clientes do servidor: não tem planilha." },
-      { s: "#pastaBar", t: "Pasta Clientes", x: "Na primeira vez neste computador, escolha a pasta Clientes do servidor. Depois, quando o navegador pedir, é só clicar em Liberar a pasta.", sempre: true },
+      { s: "#pastaBar", t: "Pastas do servidor", x: "Na primeira vez neste computador, escolha a pasta Clientes e depois a pasta do sistema (W:\\MARKETING\\wilson). Quando o navegador pedir de novo, é só clicar em Liberar as pastas.", sempre: true },
       { s: "#vendBox", t: "1. Seu nome", x: "Vem do seu perfil. Para trocar, clique no seu nome no rodapé do menu." },
       { s: "#cliente", t: "2. Cliente", x: "O nome do cliente ou da empresa, de preferência igual ao nome da pasta dele no servidor." },
       { s: "#drop", t: "3. Logos", x: "Arraste as logos que o cliente mandou (pode ser mais de uma), clique para escolher ou cole com Ctrl+V. Foto, print, PNG, JPG, SVG ou PDF." },
@@ -56,7 +56,7 @@
     ],
     demandas: [
       { t: "Solicitações", x: "A fila do marketing: tudo o que os vendedores pediram, lido da pasta Clientes do servidor. Embaixo fica o painel do mês (quem pediu mais, garrafas e cores)." },
-      { s: "#pastaBar", t: "Pasta Clientes", x: "Escolha a pasta Clientes do servidor na primeira vez. Depois é só liberar quando o navegador pedir.", sempre: true },
+      { s: "#pastaBar", t: "Pastas do servidor", x: "Na primeira vez, escolha a pasta Clientes e depois a pasta do sistema (W:\\MARKETING\\wilson). Depois é só liberar quando o navegador pedir.", sempre: true },
       { s: "#fVer", t: "Fila ou mês", x: "Fila em aberto mostra tudo o que não foi aprovado nem cancelado, de qualquer mês. Mês escolhido mostra o mês inteiro para o fechamento." },
       { s: "#linhas", t: "Fila", x: "Clique em Abrir no gerador: a logo, o cliente, as garrafas e as cores já entram. Ao baixar o PDF, a janela abre na pasta do cliente e o sistema guarda o caminho para o vendedor achar. Linha vermelha = alteração pedida." },
       { s: "#gVend", t: "Painel do mês", x: "Solicitações por vendedor, garrafas e cores mais pedidas, impressão e padrão. Segue os filtros lá de cima." },

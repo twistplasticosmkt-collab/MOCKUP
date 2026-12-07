@@ -32,15 +32,13 @@
 
   function inicio() {
     ban.innerHTML = `<h3>${vend ? "Ajustar o layout" : "Solicitação"} ${esc(num)}</h3>
-      <div>${vend ? "O navegador precisa liberar a pasta Clientes para abrir o layout." : "Clique para carregar a solicitação (logos, garrafas e cores)."}</div>
+      <div>${vend ? "O navegador precisa liberar as pastas do servidor para abrir o layout." : "Clique para carregar a solicitação (logos, garrafas e cores)."}</div>
       <button class="btn2" id="solCarregar">${vend ? "Abrir o layout" : "Carregar a solicitação"}</button>`;
     ban.querySelector("#solCarregar").onclick = carregar;
   }
   async function carregar() {
     try {
-      let r = await P.raiz(true);
-      if (!r) { if ((await P.estado()) === "nao-escolhida") { await P.escolher(); r = await P.raiz(true); } }
-      if (!r) { G.status("A pasta Clientes não foi liberada."); return; }
+      if (!(await P.preparar())) { G.status("As pastas não foram liberadas (Clientes e a do sistema)."); return; }
       rec = await P.ler(num);
       if (!rec) { ban.innerHTML = `<h3>${esc(num)}</h3>Não achei essa solicitação na pasta ${esc(P.nome())}.`; return; }
       dirCliente = await P.acharCliente(rec.cliente, rec.pastaCliente);

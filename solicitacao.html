@@ -340,7 +340,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     const d = dados(), lin = (r, v) => `<dt>${r}</dt><dd>${v ? v : '<span style="color:#c8102e">falta</span>'}</dd>`;
     const prods = d.itens.length ? d.itens.map(i => `${esc(i.nome)}: ${i.cores.length ? esc(i.cores.join(", ")) : '<span style="color:#c8102e">escolha a cor</span>'}`).join("<br>") : "";
     $("resumo").innerHTML = lin("Vendedor", d.vendedor && esc(d.vendedor)) + lin("Cliente", d.cliente && esc(d.cliente)) + lin("Garrafas e cores", prods) + lin("Padrão da arte", d.padrao && esc(d.padrao)) + lin("Impressão", d.impressao && esc(d.impressao)) + lin(st.logos.length > 1 ? `Logos (${st.logos.length})` : "Logo", st.logos.map((l, i) => `Logo ${i + 1}: ${esc(l.nome)}`).join("<br>"));
-    $("bEnviar").textContent = st.pasta ? "Enviar solicitação" : "Libere a pasta Clientes (lá em cima) para enviar";
+    $("bEnviar").textContent = st.pasta ? "Enviar solicitação" : "Libere as pastas do servidor (lá em cima) para enviar";
     const box = $("selResumo"), figs = [];
     if ($("linha").value === "fitness") for (const i of d.itens) { const PR = CAT[i.k]; if (!PR) continue;
       for (const n of i.cores) { const c = PR.cores.find(x => x.n === n); figs.push({ k: i.k, id: c && c.id, t: `${PR.nome} · ${n}` }); } }
@@ -377,7 +377,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
   const dt = t => t ? new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
   async function meusPedidos() {
     const box = $("peds");
-    if (!st.pasta) { box.innerHTML = '<div class="vazio2">Libere a pasta Clientes (no aviso lá em cima) para ver os seus pedidos.</div>'; return; }
+    if (!st.pasta) { box.innerHTML = '<div class="vazio2">Libere as pastas do servidor (no aviso lá em cima) para ver os seus pedidos.</div>'; return; }
     box.innerHTML = '<div class="vazio2">Carregando…</div>';
     try { st.todos = meus(await P.listar()); } catch (e) { box.innerHTML = `<div class="erro">Não consegui ler a pasta: ${esc(e.message)}</div>`; return; }
     if (!st.todos.length) { box.innerHTML = '<div class="vazio2">Você ainda não tem solicitações. <a href="#nova">Fazer a primeira</a>.</div>'; return; }

@@ -232,7 +232,7 @@ tr.alt td{background:#fff6f7}
         <td><span class="st st-${esc(st.replace(/ /g, "-"))}">${esc(st)}</span><br><select class="sSt">${STATUS.map(s => `<option${s === st ? " selected" : ""}>${s}</option>`).join("")}</select></td>
         <td><input class="sResp" value="${esc(i.responsavel)}" placeholder="quem faz"></td>
         <td><div class="acoesT">${/clean/i.test(i.linha || "") ? `<a href="clean.html" class="pri">Abrir Linha Clean</a><a href="index.html?sol=${encodeURIComponent(i.numero)}">Gerador</a>` : `<a href="index.html?sol=${encodeURIComponent(i.numero)}" class="pri">Abrir no gerador</a>`}</div></td></tr>`;
-    }).join("") : `<tr><td colspan="10" class="vazio">${pronta ? "Nenhuma solicitação neste filtro." : "Libere a pasta Clientes lá em cima."}</td></tr>`;
+    }).join("") : `<tr><td colspan="10" class="vazio">${pronta ? "Nenhuma solicitação neste filtro." : "Libere as pastas do servidor lá em cima."}</td></tr>`;
   }
   async function gravar(tr, campo, valor) {
     const n = tr.dataset.n; $("st").textContent = "salvando…";

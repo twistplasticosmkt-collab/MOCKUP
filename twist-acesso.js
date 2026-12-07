@@ -28,33 +28,48 @@
     });
   }
   async function bdOp(modo, f) { const db = await bd(); return new Promise((ok, no) => { const t = db.transaction("h", modo), q = f(t.objectStore("h")); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); }
-  let raizH = null;
-  const cacheSol = new Map();
-  async function handleGuardado() { if (raizH) return raizH; try { raizH = await bdOp("readonly", s => s.get("clientes")); } catch (e) { raizH = null; } return raizH || null; }
+  const handles = {}, cacheSol = new Map();
+  async function handleGuardado(qual = "clientes") { if (handles[qual]) return handles[qual]; try { handles[qual] = await bdOp("readonly", s => s.get(qual)); } catch (e) { handles[qual] = null; } return handles[qual] || null; }
 
   const P = window.TwistPasta = {
     suportado: "showDirectoryPicker" in window,
-    /* estado: "sem-suporte" | "nao-escolhida" | "liberar" | "ok" */
+    /* duas pastas: "clientes" (pastas dos clientes, onde vão os PDFs) e "sistema" (onde fica a _Sistema Twist).
+       estado: "sem-suporte" | "nao-escolhida" | "sem-sistema" | "liberar" | "ok" */
     async estado() {
       if (!this.suportado) return "sem-suporte";
-      const h = await handleGuardado(); if (!h) return "nao-escolhida";
-      try { return (await h.queryPermission({ mode: "readwrite" })) === "granted" ? "ok" : "liberar"; } catch (e) { return "liberar"; }
+      const h = await handleGuardado("clientes"); if (!h) return "nao-escolhida";
+      const hs = await handleGuardado("sistema"); if (!hs) return "sem-sistema";
+      for (const x of [h, hs]) { try { if ((await x.queryPermission({ mode: "readwrite" })) !== "granted") return "liberar"; } catch (e) { return "liberar"; } }
+      return "ok";
     },
     nome() { return ler("twistPastaNome"); },
-    /* handle da pasta Clientes; pedir=true só dentro de um clique (o navegador exige) */
-    async raiz(pedir) {
-      const h = await handleGuardado(); if (!h) return null;
+    nomeSistema() { return ler("twistSisNome"); },
+    async liberado(qual, pedir) {
+      const h = await handleGuardado(qual); if (!h) return null;
       let p = "prompt"; try { p = await h.queryPermission({ mode: "readwrite" }); } catch (e) {}
       if (p !== "granted" && pedir) { try { p = await h.requestPermission({ mode: "readwrite" }); } catch (e) {} }
       return p === "granted" ? h : null;
     },
-    async escolher() {
-      const h = await window.showDirectoryPicker({ id: "twistClientes", mode: "readwrite" });
-      raizH = h; guardar("twistPastaNome", h.name);
-      try { await bdOp("readwrite", s => s.put(h, "clientes")); } catch (e) {}
+    /* handle da pasta Clientes; pedir=true só dentro de um clique (o navegador exige) */
+    async raiz(pedir) { return this.liberado("clientes", pedir); },
+    async escolher(qual = "clientes") {
+      const h = await window.showDirectoryPicker({ id: qual === "sistema" ? "twistSistema" : "twistClientes", mode: "readwrite" });
+      handles[qual] = h; guardar(qual === "sistema" ? "twistSisNome" : "twistPastaNome", h.name);
+      try { await bdOp("readwrite", s => s.put(h, qual)); } catch (e) {}
       return h;
     },
-    async sistema(criar = true) { const r = await this.raiz(); if (!r) throw new Error("A pasta Clientes não está liberada."); return r.getDirectoryHandle(SIS, { create: criar }); },
+    /* num clique: escolhe o que falta e libera as duas pastas. true = tudo pronto */
+    async preparar() {
+      if (!(await handleGuardado("clientes"))) { alert("Escolha a pasta Clientes (onde ficam as pastas dos clientes)."); await this.escolher("clientes"); }
+      if (!(await handleGuardado("sistema"))) { alert("Agora escolha a pasta do sistema (onde fica a _Sistema Twist): W:\\MARKETING\\wilson"); await this.escolher("sistema"); }
+      const a = await this.liberado("clientes", true), b = await this.liberado("sistema", true);
+      return !!(a && b);
+    },
+    /* a _Sistema Twist: aceita escolher a própria pasta ou a pasta onde ela está */
+    async sistema(criar = true) {
+      const r = await this.liberado("sistema"); if (!r) throw new Error("A pasta do sistema não está liberada.");
+      return r.name === SIS ? r : r.getDirectoryHandle(SIS, { create: criar });
+    },
     async dirSol() { return (await this.sistema()).getDirectoryHandle("solicitacoes", { create: true }); },
     async lerJson(dir, nome, padrao) { try { return JSON.parse(await (await (await dir.getFileHandle(nome)).getFile()).text()); } catch (e) { return padrao; } },
     async gravar(dir, nome, dados) { const fh = await dir.getFileHandle(nome, { create: true }), w = await fh.createWritable(); await w.write(dados); await w.close(); return fh; },
@@ -142,24 +157,26 @@
 
     /* caixinha de status da pasta, para as páginas que usam a pasta. aoLiberar roda com a pasta pronta */
     async barra(el, aoLiberar) {
-      const e = await this.estado(), nome = this.nome();
+      const e = await this.estado(), nome = this.nome(), ns = this.nomeSistema();
       const txt = {
-        "sem-suporte": "Abra o sistema no <b>Google Chrome</b> ou no <b>Edge</b> para usar a pasta Clientes.",
+        "sem-suporte": "Abra o sistema no <b>Google Chrome</b> ou no <b>Edge</b> para usar as pastas do servidor.",
         "nao-escolhida": "Escolha a pasta <b>Clientes</b> do servidor (só na primeira vez neste computador).",
-        "liberar": `Clique para liberar a pasta <b>${esc(nome || "Clientes")}</b> (o navegador pede de novo depois que é fechado).`,
-        "ok": `Pasta <b>${esc(nome)}</b> conectada.`
+        "sem-sistema": "Agora escolha a pasta do sistema: <b>W:\\MARKETING\\wilson</b> (onde fica a _Sistema Twist). Só na primeira vez.",
+        "liberar": `Clique para liberar as pastas <b>${esc(nome || "Clientes")}</b> e <b>${esc(ns || "do sistema")}</b> (o navegador pede de novo depois que é fechado).`,
+        "ok": `Pastas conectadas: clientes em <b>${esc(nome)}</b> · sistema em <b>${esc(ns)}</b>.`
       }[e];
-      const btn = e === "nao-escolhida" ? "Escolher a pasta Clientes" : e === "liberar" ? "Liberar a pasta" : e === "ok" ? "Trocar pasta" : "";
+      const btn = { "nao-escolhida": "Escolher a pasta Clientes", "sem-sistema": "Escolher a pasta do sistema", "liberar": "Liberar as pastas" }[e] || "";
       el.className = "twPasta " + (e === "ok" ? "ok" : "falta");
-      el.innerHTML = `<span>📁 ${txt}</span>${btn ? `<button type="button" class="btn${e === "ok" ? "" : " pri"}">${btn}</button>` : ""}`;
-      const b = el.querySelector("button");
-      if (b) b.onclick = async () => {
+      el.innerHTML = `<span>📁 ${txt}</span>${btn ? `<button type="button" class="btn pri">${btn}</button>` : ""}${e === "ok" ? '<button type="button" class="btn" data-t="clientes">Trocar Clientes</button><button type="button" class="btn" data-t="sistema" style="margin-left:0">Trocar pasta do sistema</button>' : ""}`;
+      el.querySelectorAll("button").forEach(b => b.onclick = async () => {
         try {
-          if (e === "liberar") { if (!(await this.raiz(true))) return; }
-          else await this.escolher();
-          await this.barra(el, aoLiberar);
+          if (b.dataset.t) await this.escolher(b.dataset.t);
+          else if (e === "nao-escolhida") await this.escolher("clientes");
+          else if (e === "sem-sistema") await this.escolher("sistema");
+          else { await this.liberado("clientes", true); await this.liberado("sistema", true); }
+          cacheSol.clear(); await this.barra(el, aoLiberar);
         } catch (err) { if (err && err.name !== "AbortError") alert("Não consegui abrir a pasta: " + err.message); }
-      };
+      });
       if (e === "ok" && aoLiberar) aoLiberar();
       return e === "ok";
     }
