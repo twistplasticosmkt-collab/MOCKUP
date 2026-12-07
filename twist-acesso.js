@@ -132,14 +132,19 @@
         const c = await this.config(), cam = (c.clientes || {})[alvo];
         if (cam && cam.length) { let d = r; for (const p of cam) d = await d.getDirectoryHandle(p); return d; }
       } catch (e) {}
-      let parecido = null;
+      // procura no 1º nível de Clientes e, se não achar, um nível abaixo (ex.: Clientes\\A\\Academia X)
+      const casa = (n, k) => k === alvo ? 2 : (k.startsWith(alvo) || alvo.startsWith(k)) && Math.min(k.length, alvo.length) >= 4 ? 1 : 0;
+      let parecido = null; const subs = [];
       for await (const [n, h] of r.entries()) {
-        if (h.kind !== "directory" || n === SIS) continue;
-        const k = this.norm(n);
-        if (k === alvo) return h;
-        if (!parecido && (k.startsWith(alvo) || alvo.startsWith(k)) && Math.min(k.length, alvo.length) >= 4) parecido = h;
+        if (h.kind !== "directory" || n === SIS || n.startsWith(".")) continue;
+        const c = casa(n, this.norm(n)); if (c === 2) return h; if (c === 1 && !parecido) parecido = h;
+        subs.push(h);
       }
-      return parecido;
+      if (parecido) return parecido;
+      for (const d of subs.slice(0, 400)) {
+        try { for await (const [n, h] of d.entries()) { if (h.kind === "directory" && casa(n, this.norm(n)) === 2) return h; } } catch (e) {}
+      }
+      return null;
     },
     /* guarda "nome do cliente -> pasta" no config.json para as próximas solicitações */
     async lembrarCliente(nome, pasta) {
@@ -147,6 +152,13 @@
       const c = await this.config(); c.clientes = c.clientes || {};
       if (JSON.stringify(c.clientes[k]) === JSON.stringify(pasta)) return;
       c.clientes[k] = pasta; await this.salvarConfig(c);
+    },
+    async criarCliente(nome) {
+      const r = await this.raiz(); if (!r) throw new Error("A pasta Clientes não está liberada.");
+      const limpo = String(nome).trim().replace(/[\\/:*?"<>|]/g, "-").replace(/\s+/g, " ").replace(/[. ]+$/, "");
+      if (!limpo) throw new Error("Nome do cliente vazio.");
+      const d = await r.getDirectoryHandle(limpo, { create: true });
+      await this.lembrarCliente(nome, [limpo]); return d;
     },
     async arquivo(caminho) {
       const r = await this.raiz(); if (!r) throw new Error("A pasta Clientes não está liberada.");

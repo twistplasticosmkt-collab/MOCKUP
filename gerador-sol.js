@@ -6,7 +6,8 @@
 (function () {
   const G = window.TwistGerador, P = window.TwistPasta, A = window.TwistAcesso;
   const Q = new URLSearchParams(location.search), num = Q.get("sol");
-  if (!G || !P || !A || !num) return;
+  if (!G || !P || !A) return;
+  if (!num && !A.ehMkt()) return;                  // sem solicitação: só o marketing usa (achar a pasta do cliente ao salvar)
   const vend = Q.get("vendedor") === "1" && A.ehVend();
   const esc = A.esc, eu = (A.perfil() || {}).nome || "Marketing";
   let rec = null, dirCliente = null;
@@ -27,8 +28,38 @@
 
   const aside = document.querySelector("aside");
   const ban = document.createElement("div"); ban.className = "solBan"; ban.id = "solBan";
-  aside.insertBefore(ban, aside.firstChild);
+  if (num) aside.insertBefore(ban, aside.firstChild);
   if (vend) { G.modoVendedor = true; document.body.classList.add("modoVendedor"); }
+
+  /* ---------- pasta do cliente: o gerador acha (ou cria) e o PDF já abre nela ---------- */
+  const cliIn = document.getElementById("cliente");
+  const linha = document.createElement("div"); linha.className = "pastaCli"; linha.id = "pastaCli";
+  if (!vend) cliIn.insertAdjacentElement("afterend", linha);
+  let tAtual = null, ver = 0;
+  async function atualizarPasta() {
+    if (vend) return;
+    const nome = cliIn.value.trim(), v = ++ver, e = await P.estado();
+    if (e !== "ok") {
+      dirCliente = null;
+      linha.innerHTML = e === "sem-suporte" ? "" : `📁 Para o PDF ir direto na pasta do cliente: <button type="button" class="lk">${e === "liberar" ? "liberar as pastas" : "escolher as pastas"}</button>`;
+      const b = linha.querySelector("button"); if (b) b.onclick = async () => { if (await P.preparar()) atualizarPasta(); };
+      return;
+    }
+    if (!nome) { dirCliente = null; linha.innerHTML = '<span class="mut">📁 Digite o cliente: o PDF vai abrir na pasta dele.</span>'; return; }
+    linha.innerHTML = '<span class="mut">📁 procurando a pasta…</span>';
+    let d = null; try { d = await P.acharCliente(nome, rec && rec.pastaCliente); } catch (err) {}
+    if (v !== ver) return;                           // digitou de novo enquanto procurava
+    dirCliente = d;
+    if (d) { const cam = await P.caminho(d); linha.innerHTML = `📁 Salva em <b>${esc(P.nome())} / ${esc((cam || [d.name]).join(" / "))}</b>`; return; }
+    linha.innerHTML = `📁 Não achei a pasta de <b>${esc(nome)}</b>. <button type="button" class="lk">Criar pasta "${esc(nome)}"</button> ou entre na pasta certa ao salvar (o sistema lembra).`;
+    linha.querySelector("button").onclick = async () => {
+      try { dirCliente = await P.criarCliente(nome); atualizarPasta(); } catch (err) { alert("Não consegui criar a pasta: " + err.message); }
+    };
+  }
+  cliIn.addEventListener("input", () => { clearTimeout(tAtual); tAtual = setTimeout(atualizarPasta, 500); });
+  const cssP = document.createElement("style");
+  cssP.textContent = `.pastaCli{font-size:12.5px;margin:-2px 0 8px;line-height:1.5;color:#3b3f4a}.pastaCli .lk{border:0;background:none;padding:0;color:#c8102e;font:700 12.5px Archivo,system-ui,sans-serif;text-decoration:underline;cursor:pointer}`;
+  document.head.appendChild(cssP);
 
   function inicio() {
     ban.innerHTML = `<h3>${vend ? "Ajustar o layout" : "Solicitação"} ${esc(num)}</h3>
@@ -43,6 +74,7 @@
       if (!rec) { ban.innerHTML = `<h3>${esc(num)}</h3>Não achei essa solicitação na pasta ${esc(P.nome())}.`; return; }
       dirCliente = await P.acharCliente(rec.cliente, rec.pastaCliente);
       vend ? await abrirVendedor() : await abrirMarketing();
+      if (!vend) await atualizarPasta();
     } catch (e) { G.status("Não consegui abrir a solicitação: " + e.message); }
   }
 
@@ -110,15 +142,21 @@
 
   /* ---------- salvar: abre na pasta do cliente e registra o caminho ---------- */
   G.opcoesSalvar = opc => {
-    if (!rec) return {};
     const o = {};
     if (dirCliente) { o.startIn = dirCliente; delete opc.id; }       // com id o navegador volta para a última pasta usada
-    if (vend) o.suggestedName = G.nomePdf().replace(/\.pdf$/i, "") + " - ajuste " + new Date().toLocaleDateString("pt-BR").replace(/\//g, "-") + ".pdf";
+    if (vend && rec) o.suggestedName = G.nomePdf().replace(/\.pdf$/i, "") + " - ajuste " + new Date().toLocaleDateString("pt-BR").replace(/\//g, "-") + ".pdf";
     return o;
   };
   G.depoisSalvar = async destino => {
-    if (!rec || !destino) return;
+    if (!destino) return;
     const s = G.statusEl;
+    if (!rec) {                                       // sem solicitação: só lembra a pasta desse cliente
+      try {
+        const cam = await P.caminho(destino), nome = cliIn.value.trim();
+        if (cam && cam.length > 1 && nome) { await P.lembrarCliente(nome, cam.slice(0, -1)); s.textContent += ` · em ${P.nome()} / ${cam.join(" / ")}`; atualizarPasta(); }
+      } catch (e) {}
+      return;
+    }
     try {
       const cam = await P.caminho(destino);
       if (!cam) { s.textContent += ` · ATENÇÃO: salvo fora da pasta ${P.nome()}, o vendedor não vai achar este PDF pelo sistema.`; return; }
@@ -135,7 +173,12 @@
     } catch (e) { s.textContent += " · não consegui registrar na solicitação: " + e.message; }
   };
 
-  inicio();
-  // se a pasta já está liberada (mesma sessão do navegador), carrega sozinho
-  P.estado().then(e => { if (e === "ok") carregar(); });
+  if (num) {
+    inicio();
+    // se as pastas já estão liberadas (mesma sessão do navegador), carrega sozinho
+    P.estado().then(e => { if (e === "ok") carregar(); else atualizarPasta(); });
+  } else atualizarPasta();
+  // o cliente pode chegar por outros caminhos (abrir PDF, pedido salvo, Logo AI)
+  let ultimoNome = cliIn.value;
+  setInterval(() => { if (cliIn.value !== ultimoNome) { ultimoNome = cliIn.value; atualizarPasta(); } }, 1500);
 })();
