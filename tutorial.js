@@ -40,11 +40,19 @@
       { t: "Solicitações de arte", x: "Aqui o vendedor pede a arte do cliente. Tudo o que você enviar vai direto para a planilha do marketing, com a logo salva no Drive." },
       { s: "#vend", t: "1. Seu nome", x: "Escolha o seu nome na lista. O sistema lembra neste computador. A lista vem da aba Vendedores da planilha." },
       { s: "#cliente", t: "2. Cliente", x: "O nome do cliente ou da empresa." },
-      { s: "#drop", t: "3. Logo", x: "Arraste a logo que o cliente mandou, clique para escolher ou cole com Ctrl+V. Pode ser foto, print, PNG, JPG, SVG ou PDF de até 3 MB." },
+      { s: "#drop", t: "3. Logos", x: "Arraste as logos que o cliente mandou (pode ser mais de uma: logo 1, logo 2…), clique para escolher ou cole com Ctrl+V. Foto, print, PNG, JPG, SVG ou PDF, até 3 MB no total. O ✕ tira uma logo." },
       { s: "#prods", t: "4. Garrafas e cores", x: "Escolha a linha (Fitness ou Clean), marque todas as garrafas que o cliente quer e, em cada uma, clique em todas as cores (pode mais de uma). No resumo aparecem as fotos das peças escolhidas. Na Linha Clean, escreva a cor." },
       { s: "#padroes", t: "6. Padrão da arte", x: "Fitness: logo colorida ou de 1 cor (preta, branca ou outra). Clean: A (nome + contato), B (símbolo + nome + contato) ou C (só o nome)." },
       { s: "#impressao", t: "7. Impressão", x: "Serigrafia, Digital (UV) ou Ambos." },
       { s: "#bEnviar", t: "8. Enviar", x: "Confira o resumo e envie. Aparece o número da solicitação (ex.: SOL-0012): anote para acompanhar com o marketing." }
+    ],
+    demandas: [
+      { t: "Demandas", x: "Tudo o que os vendedores pediram, lido da planilha do marketing. Dá para acompanhar o andamento e ver no fim do mês quem pediu mais, quais garrafas e quais cores saíram mais." },
+      { s: "#fMes", t: "Mês e filtros", x: "Escolha o mês e, se quiser, filtre por vendedor, status, linha ou busque por cliente, garrafa ou número." },
+      { s: "#kpis", t: "Resumo", x: "Total de solicitações do período e quantas estão em cada status." },
+      { s: "#gVend", t: "Gráficos do mês", x: "Solicitações por vendedor, garrafas mais pedidas, cores mais pedidas, garrafa + cor, impressão e padrão da arte. Os gráficos seguem os filtros." },
+      { s: "#linhas", t: "Lista de demandas", x: "Cada solicitação com garrafas, cores, padrão, impressão e o link das logos no Drive. Mude o Status e o Responsável aqui mesmo: grava na planilha." },
+      { s: "#bCsv", t: "Baixar o mês", x: "Baixa a lista filtrada em CSV, que abre no Excel." }
     ],
     melhorarClean: [
       { t: "Twist Logo AI · Linha Clean", x: "Monta a arte da Linha Clean no padrão Twist: no máximo 35 × 12 mm, preto 100% chapado, fundo transparente. Confere se a letra fica legível e se nada fecha na serigrafia antes de você aprovar." },
@@ -95,7 +103,7 @@
       { s: "#bTutorial", t: "Pronto!", x: "Para ver este tutorial de novo, clique em \"Como usar\" no menu." }
     ]
   };
-  const pagina = /solicitacao/i.test(location.pathname) ? "solicitacao" : /shakeira/i.test(location.pathname) ? "shakeira" : /portawhey/i.test(location.pathname) ? "portawhey" : /clean/i.test(location.pathname) ? "clean" : /melhorar/i.test(location.pathname) ? "melhorar" : "gerador";
+  const pagina = /demandas/i.test(location.pathname) ? "demandas" : /solicitacao/i.test(location.pathname) ? "solicitacao" : /shakeira/i.test(location.pathname) ? "shakeira" : /portawhey/i.test(location.pathname) ? "portawhey" : /clean/i.test(location.pathname) ? "clean" : /melhorar/i.test(location.pathname) ? "melhorar" : "gerador";
   const CHAVE = "twistTutorial_" + pagina;
 
   const css = `
@@ -120,6 +128,14 @@
     ls.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="M9 12h6M9 16h4"/></svg><span>Solicitações</span>';
     const ref = [...nav.children].find(x => /melhorar\.html/.test(x.getAttribute("href") || x.getAttribute("onclick") || ""));
     ref && ref.nextSibling ? nav.insertBefore(ls, ref.nextSibling) : nav.appendChild(ls);
+  }
+  if (nav && !nav.querySelector('[href="demandas.html"]') && !nav.querySelector("#bDem")){
+    const tg = nav.querySelector("a") && !nav.querySelector("button") ? "a" : "button";
+    const ld = document.createElement(tg); ld.id = "bDem"; ld.title = "Acompanhar as demandas";
+    if (tg === "a") ld.href = "demandas.html"; else ld.addEventListener("click", () => { location.href = "demandas.html"; });
+    ld.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Demandas</span>';
+    const ref = nav.querySelector('#bSolic, [href="solicitacao.html"]');
+    ref && ref.nextSibling ? nav.insertBefore(ld, ref.nextSibling) : nav.appendChild(ld);
   }
   if (nav){
     const tag = nav.querySelector("a") && !nav.querySelector("button") ? "a" : "button";
