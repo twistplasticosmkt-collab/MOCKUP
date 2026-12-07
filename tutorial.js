@@ -42,16 +42,16 @@
       { s: "#pastaBar", t: "Pastas do servidor", x: "Na primeira vez neste computador, escolha a pasta Clientes e depois a pasta do sistema (W:\\MARKETING\\wilson). Quando o navegador pedir de novo, é só clicar em Liberar as pastas.", sempre: true },
       { s: "#vendBox", t: "1. Seu nome", x: "Vem do seu perfil. Para trocar, clique no seu nome no rodapé do menu." },
       { s: "#cliente", t: "2. Cliente", x: "O nome do cliente ou da empresa, de preferência igual ao nome da pasta dele no servidor." },
-      { s: "#drop", t: "3. Logos", x: "Arraste as logos que o cliente mandou (pode ser mais de uma), clique para escolher ou cole com Ctrl+V. Foto, print, PNG, JPG, SVG ou PDF." },
+      { s: "#drop", t: "3. Logos", x: "Arraste as logos que o cliente mandou (pode ser mais de uma), clique para escolher ou cole com Ctrl+V. Com 2 logos, diga se é frente e verso ou versão 1 ou versão 2 (o cliente escolhe uma)." },
       { s: "#prods", t: "4. Garrafas e cores", x: "Escolha a linha (Fitness ou Clean), marque as garrafas e, em cada uma, clique em todas as cores que o cliente quer." },
       { s: "#padroes", t: "5. Padrão da arte", x: "Fitness: logo colorida ou de 1 cor. Clean: A (nome + contato), B (símbolo + nome + contato) ou C (só o nome)." },
       { s: "#impressao", t: "6. Impressão", x: "Serigrafia, Digital (UV) ou Ambos." },
       { s: "#bEnviar", t: "7. Enviar", x: "Confira o resumo e envie. Sai um número (ex.: SOL-0012) e o marketing já vê na fila." },
-      { s: "#abPeds", t: "Meus pedidos", x: "Aqui ficam as suas solicitações com o status. Quando o marketing salva o layout na pasta do cliente, o PDF aparece no pedido. Dá para tirar garrafas ou cores você mesmo, pedir alteração ao marketing ou copiar o pedido." }
+      { s: "#abPeds", t: "Meus pedidos", x: "Aqui ficam as suas solicitações com o status. Quando o marketing salva o layout na pasta do cliente, o PDF aparece no pedido. Dá para ajustar garrafas e cores você mesmo (tirar ou acrescentar), pedir alteração ao marketing ou copiar o pedido." }
     ],
     geradorVendedor: [
-      { t: "Ajustar o layout", x: "Aqui você só tira o que o cliente não quer mais: garrafas inteiras ou cores. Logo, tamanho e texto continuam com o marketing." },
-      { s: "#produtos", t: "Garrafas e cores", x: "Desmarque a garrafa para tirar ela toda, ou clique numa cor para apagá-la (clique de novo para voltar)." },
+      { t: "Ajustar o layout", x: "Aqui você acrescenta ou tira garrafas e cores. Logo, tamanho e texto continuam com o marketing." },
+      { s: "#produtos", t: "Garrafas e cores", x: "Marque uma garrafa para acrescentar (a logo entra sozinha), desmarque para tirar, e clique nas cores para ligar ou apagar." },
       { s: "#gerar", t: "Baixar PDF", x: "Salva o PDF novo na pasta do cliente com \"ajuste\" no nome. Ele aparece em Meus pedidos." }
     ],
     demandas: [

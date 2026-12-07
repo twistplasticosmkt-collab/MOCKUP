@@ -11,6 +11,7 @@
   const vend = Q.get("vendedor") === "1" && A.ehVend();
   const esc = A.esc, eu = (A.perfil() || {}).nome || "Marketing";
   let rec = null, dirCliente = null;
+  const USO = { verso: "logo 1 na frente, logo 2 atrás", versoes: "versão 1 ou versão 2", juntas: "as duas juntas na frente" };
 
   const css = document.createElement("style");
   css.textContent = `
@@ -23,7 +24,7 @@
   body.modoVendedor aside .bloco:not(:has(#produtos)){display:none}
   body.modoVendedor .prod .opts,body.modoVendedor .prod .tab,body.modoVendedor .prod>.cores>.mut,body.modoVendedor .prod .medidas,
   body.modoVendedor .prod .mini,body.modoVendedor .prod .extras,body.modoVendedor .prod .ink,body.modoVendedor .prod .maisc,
-  body.modoVendedor .prod label:has(.aba),body.modoVendedor .prod.twFora,body.modoVendedor .chip.twFora{display:none!important}`;
+  body.modoVendedor .prod label:has(.aba){display:none!important}`;
   document.head.appendChild(css);
 
   const aside = document.querySelector("aside");
@@ -86,6 +87,9 @@
     for (let i = 0; i < Math.min(2, ls.length); i++) {
       try { const f = await P.logo(rec, i); if (/^image\//.test(f.type) || /\.(png|jpe?g|webp|svg)$/i.test(f.name)) await G.receber(f, i); } catch (e) {}
     }
+    // como usar as logos (quando o vendedor mandou mais de uma)
+    const uso = { verso: "verso", versoes: "opcoes", juntas: "frente" }[rec.usoLogos];
+    const m2 = document.getElementById("modo2"); if (uso && m2) { m2.value = uso; m2.dispatchEvent(new Event("input", { bubbles: true })); m2.dispatchEvent(new Event("change", { bubbles: true })); }
     // garrafas e cores: só os produtos da Linha Fitness existem no gerador
     if (/fitness/i.test(rec.linha || "")) {
       for (const [chave, st] of Object.entries(G.est.prods)) {
@@ -104,7 +108,7 @@
   function desenharMarketing() {
     const ls = rec.logos || [], its = rec.itens || [];
     ban.innerHTML = `<h3>Solicitação ${esc(num)} · ${esc(rec.cliente)}</h3>
-      <div>Vendedor: <b>${esc(rec.vendedor)}</b> · ${esc(rec.linha)} · ${esc(rec.padrao)} · ${esc(rec.impressao)}</div>
+      <div>Vendedor: <b>${esc(rec.vendedor)}</b> · ${esc(rec.linha)} · ${esc(rec.padrao)} · ${esc(rec.impressao)}${rec.usoLogos ? " · logos: " + esc(USO[rec.usoLogos] || rec.usoLogos) : ""}</div>
       <ul>${its.map(i => `<li><b>${esc(i.nome)}</b>: ${esc((i.cores || []).join(", "))}</li>`).join("")}</ul>
       ${rec.obs ? `<div class="obs">📝 ${esc(rec.obs)}</div>` : ""}
       ${ultimaAlteracao()}
@@ -128,16 +132,12 @@
     const p = await G.lerPedidoDoPdf(await P.arquivo(L.caminho));
     if (!p) { ban.innerHTML = `<h3>${esc(num)}</h3>Esse PDF não tem os dados do gerador dentro. Peça a alteração ao marketing.`; return; }
     await G.aplicarPedido(p);
-    // só deixa à vista o que já está no layout: o vendedor tira, não acrescenta
-    for (const [chave, st] of Object.entries(G.est.prods)) {
-      const d = document.querySelector(`.prod[data-chave="${chave}"]`); if (!d) continue;
-      d.classList.toggle("twFora", !st.ativo);
-      d.querySelectorAll(".lista .chip").forEach(ch => ch.classList.toggle("twFora", !st.cores.has(+ch.dataset.id)));
-    }
+    // o vendedor pode tirar ou acrescentar garrafas e cores (logo, tamanho e texto ficam com o marketing)
+    for (const [chave, st] of Object.entries(G.est.prods)) document.querySelector(`.prod[data-chave="${chave}"]`)?.classList.toggle("sel", !!st.ativo);
     ban.innerHTML = `<h3>Ajustar o layout · ${esc(rec.cliente)}</h3>
-      <div>Desmarque as garrafas ou clique nas cores que o cliente <b>não</b> quer mais (a cor fica apagada). Depois clique em <b>Baixar PDF</b>: ele salva na pasta do cliente com "ajuste" no nome.</div>
+      <div>Ajuste as garrafas e as cores: <b>marque</b> outra garrafa para acrescentar no layout, <b>desmarque</b> a que o cliente não quer, e clique nas cores para ligar ou apagar. A logo entra sozinha nas garrafas novas. Depois clique em <b>Baixar PDF</b>: ele salva na pasta do cliente com "ajuste" no nome.</div>
       <div style="margin-top:6px">Quer mudar outra coisa (logo, tamanho, texto)? <a href="solicitacao.html#pedidos">Peça a alteração ao marketing</a>.</div>`;
-    G.status("Layout aberto. Tire o que o cliente não quer e baixe o PDF.");
+    G.status("Layout aberto. Ajuste as garrafas e as cores e baixe o PDF.");
   }
 
   /* ---------- salvar: abre na pasta do cliente e registra o caminho ---------- */
@@ -164,7 +164,7 @@
       (rec.layouts = rec.layouts || []).push({ caminho: cam, nome: cam[cam.length - 1], quando: new Date().toISOString(), por: eu, vendedor: !!vend });
       rec.pastaCliente = cam.slice(0, -1);
       if (rec.pastaCliente.length) await P.lembrarCliente(rec.cliente, rec.pastaCliente);   // próximas solicitações desse cliente já abrem aqui
-      if (vend) P.historico(rec, eu, "Vendedor tirou garrafas/cores: " + cam.join("/"));
+      if (vend) P.historico(rec, eu, "Vendedor ajustou garrafas/cores: " + cam.join("/"));
       else { rec.status = "Layout pronto"; P.historico(rec, eu, "Layout salvo: " + cam.join("/")); }
       await P.salvar(rec);
       dirCliente = await P.acharCliente(rec.cliente, rec.pastaCliente);

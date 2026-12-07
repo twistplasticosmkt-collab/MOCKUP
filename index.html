@@ -206,7 +206,7 @@
     <div class="cfg">
       <span>Logo 1</span><select id="ori0" class="vira-seg"><option value="h">Horizontal</option><option value="v">Vertical</option><option value="hv">As duas</option></select>
       <span class="so-l2">Logo 2</span><select id="ori1" class="vira-seg so-l2"><option value="h">Horizontal</option><option value="v">Vertical</option><option value="hv">As duas</option></select>
-      <span class="so-l2">Posição</span><select id="modo2" class="vira-seg so-l2"><option value="verso">Atrás (verso)</option><option value="frente">Na frente, junto</option></select>
+      <span class="so-l2">Posição</span><select id="modo2" class="vira-seg so-l2"><option value="verso">Atrás (frente e verso)</option><option value="frente">Na frente, junto</option><option value="opcoes">Versão 1 ou versão 2 (cliente escolhe uma)</option></select>
       <span class="so-tx">Texto</span><select id="ori2" class="vira-seg so-tx"><option value="h">Horizontal</option><option value="v">Vertical</option><option value="hv">As duas</option></select>
       <span class="so-tx">Posição</span><select id="modoT" class="vira-seg so-tx"><option value="frente">Na frente, junto</option><option value="verso">Atrás (verso)</option></select>
       <span>Vertical</span><select id="giro" class="vira-seg"><option value="anti">↺ Lê de baixo p/ cima</option><option value="hor">↻ Lê de cima p/ baixo</option></select>
@@ -372,7 +372,7 @@ function faces(prod){
   const textoFrente = mt === "frente" ? [2] : [];
   if (m2 === "opcoes"){
     for (const base of [0, 1]) for (const sl of combos(prod, [base, ...textoFrente]))
-      out.push({ slots: sl, tag:"", desc: `opção ${NOME[base]} · ${descr(sl)}` });
+      out.push({ slots: sl, tag: `VERSÃO ${base + 1}`, desc: `versão ${base + 1} · ${descr(sl)}` });
     return out;
   }
   const frente = [0, ...(m2 === "frente" ? [1] : []), ...textoFrente];
@@ -1103,7 +1103,7 @@ function montarProduto(chave, prod, primeiro){
         <div class="opts">
           <span>Cor da logo</span><span class="linha"><select class="cor"><option value="geral">padrão (lá em cima)</option><option value="padrao">padrão Twist</option><option value="original">cor original</option><option value="ambas">padrão Twist + colorida</option><option value="unica">uma cor só</option></select><input type="color" class="corU" value="#000000" style="display:none"></span>
           ${marm ? `<span class="so-mais">Na tampa</span><select class="mt so-mais">${OPT_EL}</select><span class="so-mais">Na aba</span><select class="ma so-mais">${OPT_EL}</select>`
-          : `<span class="so-l2">Logo 2</span><select class="l2 so-l2"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option>${prod.so1logo ? `<option value="opcoes">como opção (cliente escolhe)</option>` : `<option value="verso">atrás (frente e verso)</option>`}<option value="frente">na frente, junto</option></select>
+          : `<span class="so-l2">Logo 2</span><select class="l2 so-l2"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option>${prod.so1logo ? "" : `<option value="verso">atrás (frente e verso)</option>`}<option value="opcoes">versão 1 ou versão 2 (cliente escolhe)</option><option value="frente">na frente, junto</option></select>
              <span class="so-tx">Texto</span><select class="tx so-tx"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option><option value="frente">na frente, junto</option>${prod.so1logo ? "" : `<option value="verso">atrás</option>`}</select>`}
         </div>
         ${prod.area2_cm ? `<label><input type="checkbox" class="aba" checked> Logo na aba (${fmt(prod.area2_cm[0])} × ${fmt(prod.area2_cm[1])} cm)</label>` : ""}

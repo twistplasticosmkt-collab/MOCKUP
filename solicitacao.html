@@ -199,6 +199,12 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     <div class="drop" id="drop" tabindex="0"><b>Arraste as logos aqui</b><span>ou clique para escolher · também dá para colar (Ctrl+V)</span><span>PNG, JPG, SVG ou PDF</span></div>
     <input type="file" id="arq" accept="image/*,.svg,.pdf,application/pdf" multiple hidden>
     <div class="logos" id="logos"></div>
+    <div id="usoBox" hidden><label class="campo">Como usar as logos</label>
+    <div class="opcs" id="uso">
+      <label><input type="radio" name="uso" value="verso" checked> Logo 1 na frente e logo 2 atrás</label>
+      <label><input type="radio" name="uso" value="versoes"> Versão 1 ou versão 2 (o cliente escolhe uma)</label>
+      <label><input type="radio" name="uso" value="juntas"> As duas juntas na frente</label>
+    </div></div>
     <label class="campo">Linha<select id="linha"><option value="fitness">Linha Fitness</option><option value="clean">Linha Clean</option></select></label>
     <label class="campo">Garrafas e cores <span style="font-weight:400">marque os produtos e clique nas cores que o cliente quer · sem marcar nenhuma cor, vão todas</span></label>
     <div class="plist" id="prods"></div>
@@ -288,7 +294,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
   }
   const contar = (d, k) => { const v = sel.get(k); d.querySelector(".qt").textContent = v instanceof Set && v.size ? `${v.size} cor${v.size > 1 ? "es" : ""}` : ""; };
   $("linha").addEventListener("change", () => montarProdutos());
-  document.addEventListener("change", e => { if (e.target.name === "pad" || e.target.name === "imp") resumo(); });
+  document.addEventListener("change", e => { if (e.target.name === "pad" || e.target.name === "imp" || e.target.name === "uso") resumo(); });
   ["cliente", "obs"].forEach(id => $(id).addEventListener("input", resumo));
 
   async function pacote(ch) { if (!st.fotos[ch]) st.fotos[ch] = fetch(`imagens/${ch}.json`).then(r => r.json()).catch(() => ({})); return st.fotos[ch]; }
@@ -321,6 +327,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
   function mostrarLogos() {
     $("logos").innerHTML = st.logos.map((l, i) => `<figure>${l.pdf ? '<div class="pdf">📄</div>' : `<img alt="" src="${l.url}">`}<figcaption><b>Logo ${i + 1}</b> · ${esc(l.nome)}</figcaption><button class="x" data-i="${i}" title="Tirar esta logo">✕</button></figure>`).join("");
     drop.querySelector("b").textContent = st.logos.length ? "+ Adicionar outra logo" : "Arraste as logos aqui";
+    $("usoBox").hidden = st.logos.length < 2;
   }
   $("logos").addEventListener("click", e => { const b = e.target.closest(".x"); if (!b) return; st.logos.splice(+b.dataset.i, 1); mostrarLogos(); resumo(); });
 
@@ -340,12 +347,12 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     const l = $("linha").value, its = itens();
     return { vendedor: vendedor(), cliente: $("cliente").value.trim(), linha: l === "fitness" ? "Linha Fitness" : "Linha Clean",
       produto: its.map(i => i.nome).join(", "), cor: its.length && its.every(i => i.cores.length) ? its.map(i => `${i.nome}: ${i.cores.join(", ")}`).join(" | ") : "",
-      itens: its, padrao: val("pad"), impressao: val("imp"), obs: $("obs").value.trim() };
+      itens: its, padrao: val("pad"), impressao: val("imp"), obs: $("obs").value.trim(), usoLogos: st.logos.length > 1 ? val("uso") : "" };
   }
   function resumo() {
     const d = dados(), lin = (r, v) => `<dt>${r}</dt><dd>${v ? v : '<span style="color:#c8102e">falta</span>'}</dd>`;
     const prods = d.itens.length ? d.itens.map(i => `${esc(i.nome)}: ${i.todas ? `<b>todas as cores</b>${i.cores.length > 1 ? ` (${i.cores.length})` : ""}` : esc(i.cores.join(", "))}`).join("<br>") : "";
-    $("resumo").innerHTML = lin("Vendedor", d.vendedor && esc(d.vendedor)) + lin("Cliente", d.cliente && esc(d.cliente)) + lin("Garrafas e cores", prods) + lin("Padrão da arte", d.padrao && esc(d.padrao)) + lin("Impressão", d.impressao && esc(d.impressao)) + lin(st.logos.length > 1 ? `Logos (${st.logos.length})` : "Logo", st.logos.map((l, i) => `Logo ${i + 1}: ${esc(l.nome)}`).join("<br>"));
+    $("resumo").innerHTML = lin("Vendedor", d.vendedor && esc(d.vendedor)) + lin("Cliente", d.cliente && esc(d.cliente)) + lin("Garrafas e cores", prods) + lin("Padrão da arte", d.padrao && esc(d.padrao)) + lin("Impressão", d.impressao && esc(d.impressao)) + lin(st.logos.length > 1 ? `Logos (${st.logos.length})` : "Logo", st.logos.map((l, i) => `Logo ${i + 1}: ${esc(l.nome)}`).join("<br>") + (d.usoLogos ? `<br><i>${{ verso: "logo 1 na frente, logo 2 atrás", versoes: "versão 1 ou versão 2", juntas: "as duas juntas na frente" }[d.usoLogos]}</i>` : ""));
     $("bEnviar").textContent = st.pasta ? "Enviar solicitação" : "Libere as pastas do servidor (lá em cima) para enviar";
     const box = $("selResumo"), figs = [];
     if ($("linha").value === "fitness") for (const i of d.itens) { const PR = CAT[i.k]; if (!PR) continue;
@@ -393,7 +400,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
         <div class="top"><b class="n">${esc(r.numero)}</b><span class="cli">${esc(r.cliente)}</span><span class="stt ${esc(s.replace(/ /g, "-"))}">${esc(s)}</span>${souVend ? "" : `<span class="note">${esc(r.vendedor)}</span>`}<span class="dt">${dt(r.data)}</span></div>
         <div class="its">${(r.itens || []).map(i => `<b>${esc(i.nome)}</b>: ${i.todas ? "todas as cores" : esc((i.cores || []).join(", "))}`).join("<br>")}<br><span class="note">${esc(r.padrao)} · ${esc(r.impressao)}</span></div>
         ${lays.length ? `<div class="lays">${lays.map((L, i) => `<button type="button" data-lay="${i}" title="${esc(L.caminho.join(" / "))}">${esc(L.nome)}${i === lays.length - 1 ? " (último)" : ""}</button>`).join("")}</div>` : '<div class="note" style="margin-top:6px">O layout aparece aqui quando o marketing salvar na pasta do cliente.</div>'}
-        <div class="acts">${lays.length ? `<button type="button" class="pri" data-a="tirar">Tirar garrafas ou cores</button>` : ""}<button type="button" data-a="alterar">${lays.length ? "Pedir alteração ao marketing" : "Mudar a solicitação"}</button><button type="button" data-a="repetir">Pedir de novo (copiar)</button></div>
+        <div class="acts">${lays.length ? `<button type="button" class="pri" data-a="tirar">Ajustar garrafas e cores</button>` : ""}<button type="button" data-a="alterar">${lays.length ? "Pedir alteração ao marketing" : "Mudar a solicitação"}</button><button type="button" data-a="repetir">Pedir de novo (copiar)</button></div>
         <div class="alt" hidden><label class="campo" style="margin-top:0">O que precisa mudar?<textarea placeholder="Ex.: o cliente quer a logo maior e só a cor preta"></textarea></label><div class="acts"><button type="button" class="pri" data-a="enviarAlt">Enviar para o marketing</button><button type="button" data-a="cancelarAlt">Cancelar</button></div></div>
         ${(r.historico || []).length ? `<ul class="hist2">${r.historico.slice(-4).reverse().map(h => `<li>${dt(h.quando)} · <b>${esc(h.quem)}</b>: ${esc(h.texto)}</li>`).join("")}</ul>` : ""}
       </div>`;
