@@ -148,7 +148,7 @@ tr.alt td{background:#fff6f7}
 <div id="pastaBar" class="twPasta"></div>
 <div class="dem">
   <div class="card filtros">
-    <label>Ver<select id="fVer"><option value="fila">Fila em aberto (todos os meses)</option><option value="mes">Mês escolhido</option></select></label>
+    <label>Ver<select id="fVer"><option value="todas">Todas (histórico completo)</option><option value="mes">Mês escolhido</option><option value="fila">Fila em aberto (o que falta fazer)</option></select></label>
     <label>Mês<input type="month" id="fMes"></label>
     <label>Vendedor<select id="fVend"><option value="">Todos</option></select></label>
     <label>Status<select id="fSt"><option value="">Todos</option></select></label>
@@ -169,6 +169,17 @@ tr.alt td{background:#fff6f7}
     <div class="card"><h2>Impressão</h2><div class="barras" id="gImp"></div></div>
     <div class="card"><h2>Padrão da arte</h2><div class="barras" id="gPad"></div></div>
   </div>
+  <div class="card" id="cardLay"><h2>Layouts feitos no gerador <small id="layQtd"></small></h2>
+    <p class="note" style="margin:0 0 10px">Todo PDF baixado no gerador entra aqui (com ou sem solicitação). Segue os filtros lá de cima (período, vendedor e busca).</p>
+    <div class="kpis" id="layKpis"></div>
+    <div class="graf">
+      <div class="card"><h2>Garrafas nos layouts</h2><div class="barras" id="gLProd"></div></div>
+      <div class="card"><h2>Cores nos layouts</h2><div class="barras" id="gLCor"></div></div>
+      <div class="card"><h2>Clientes com mais layouts</h2><div class="barras" id="gLCli"></div></div>
+      <div class="card"><h2>Layouts por mês</h2><div class="barras" id="gLMes"></div></div>
+    </div>
+    <div class="tabbox" style="margin-top:12px"><table class="tab"><thead><tr><th>Data</th><th>Cliente</th><th>Garrafas e cores</th><th>Feito por</th><th>Solicitação</th><th>PDF</th></tr></thead><tbody id="layLinhas"></tbody></table></div>
+  </div>
   <div class="card vendBox"><h2>Vendedores <small>um nome por linha · aparece na hora de o vendedor entrar no sistema</small></h2>
     <textarea id="vendLista" placeholder="João Silva&#10;Maria Souza"></textarea>
     <button class="btn pri" id="bVend" style="margin-top:8px">Salvar lista</button> <span class="note" id="vendMsg"></span></div>
@@ -181,7 +192,7 @@ tr.alt td{background:#fff6f7}
   const eu = ((A && A.perfil()) || {}).nome || "Marketing";
   const corHex = {}; for (const p of Object.values(CAT)) for (const c of p.cores || []) if (!corHex[c.n]) corHex[c.n] = c.tipo === "opaco" ? c.corpo || c.ink : c.cap || c.corpo || c.ink;
   $("fSt").innerHTML = '<option value="">Todos</option>' + STATUS.map(s => `<option>${s}</option>`).join("");
-  let todos = [], pronta = false;
+  let todos = [], lays = [], pronta = false;
   const hoje = new Date(); $("fMes").value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
   const pares = i => (i.itens || []).map(x => ({ prod: x.nome, cores: x.cores || [], todas: !!x.todas }));
 
@@ -193,15 +204,16 @@ tr.alt td{background:#fff6f7}
     $("st").textContent = "lendo a pasta…"; $("erro").innerHTML = "";
     try {
       todos = await P.listar();
+      try { lays = await P.layouts(null); } catch (e) { lays = []; }
       const vs = [...new Set(todos.map(i => i.vendedor).filter(Boolean))].sort(), atual = $("fVend").value;
       $("fVend").innerHTML = '<option value="">Todos</option>' + vs.map(v => `<option${v === atual ? " selected" : ""}>${esc(v)}</option>`).join("");
-      $("st").textContent = "atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      $("st").textContent = `${todos.length} solicitações e ${lays.length} layouts na pasta ${P.nomeSistema() || ""} · atualizado às ` + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     } catch (e) { $("st").textContent = ""; $("erro").innerHTML = `<div class="erro">Não consegui ler a pasta: ${esc(e.message)}</div>`; todos = []; }
     mostrar();
   }
   function filtrados() {
-    const fila = $("fVer").value === "fila", m = $("fMes").value, v = $("fVend").value, s = $("fSt").value, l = $("fLinha").value, b = $("fBusca").value.trim().toLowerCase();
-    return todos.filter(i => (fila ? !FECHADO.includes(i.status || "Nova") : String(i.data || "").slice(0, 7) === m) && (!v || i.vendedor === v) && (!s || (i.status || "Nova") === s) && (!l || i.linha === l) &&
+    const ver = $("fVer").value, fila = ver === "fila", m = $("fMes").value, v = $("fVend").value, s = $("fSt").value, l = $("fLinha").value, b = $("fBusca").value.trim().toLowerCase();
+    return todos.filter(i => (ver === "todas" ? true : fila ? !FECHADO.includes(i.status || "Nova") : String(i.data || "").slice(0, 7) === m) && (!v || i.vendedor === v) && (!s || (i.status || "Nova") === s) && (!l || i.linha === l) &&
       (!b || [i.numero, i.cliente, i.produto, i.cor, i.vendedor].join(" ").toLowerCase().includes(b)));
   }
   function barras(el, mapa, cores) {
@@ -209,26 +221,48 @@ tr.alt td{background:#fff6f7}
     $(el).innerHTML = lst.length ? lst.map(([n, v]) => `<div class="barra"><span class="n" title="${esc(n)}">${cores && corHex[n] ? `<i class="sw" style="background:${corHex[n]}"></i>` : ""}${esc(n)}</span><span class="t"><i style="width:${(v / max * 100).toFixed(1)}%"></i></span><span class="v">${v}</span></div>`).join("") : '<div class="note">Sem dados no período.</div>';
   }
   const soma = (m, k) => m.set(k, (m.get(k) || 0) + 1);
-  const dt = t => t ? new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  const dt = t => t ? new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  /* layouts feitos no gerador: quantos, garrafas, cores, clientes */
+  function layFiltrados() {
+    const ver = $("fVer").value, m = $("fMes").value, v = $("fVend").value, b = $("fBusca").value.trim().toLowerCase();
+    return lays.filter(l => (ver !== "mes" || String(l.data).slice(0, 7) === m) && (!v || l.vendedor === v) &&
+      (!b || [l.cliente, l.sol, l.por, (l.itens || []).map(i => i.nome).join(" ")].join(" ").toLowerCase().includes(b)));
+  }
+  function mostrarLayouts() {
+    const f = layFiltrados(), mP = new Map(), mC = new Map(), mCl = new Map(), mM = new Map(); let garrafas = 0;
+    for (const l of f) {
+      if (l.cliente) soma(mCl, l.cliente);
+      const mm = String(l.data).slice(0, 7); soma(mM, mm.slice(5) + "/" + mm.slice(0, 4));
+      for (const i of l.itens || []) { soma(mP, i.nome); garrafas += (i.cores || []).length; if (i.todas) soma(mC, "Todas as cores"); else for (const c of i.cores || []) soma(mC, c); }
+    }
+    const clientes = new Set(f.map(l => P.norm(l.cliente)).filter(Boolean)).size;
+    $("layKpis").innerHTML = `<div class="kpi"><b>${f.length}</b><span>layouts</span></div><div class="kpi"><b>${clientes}</b><span>clientes</span></div><div class="kpi"><b>${garrafas}</b><span>garrafas × cores nos layouts</span></div><div class="kpi"><b>${f.filter(l => l.sol).length}</b><span>vindos de solicitação</span></div>`;
+    barras("gLProd", mP); barras("gLCor", mC, true); barras("gLCli", mCl); barras("gLMes", mM);
+    $("layQtd").textContent = f.length ? `${f.length} layout${f.length > 1 ? "s" : ""}` : "";
+    $("layLinhas").innerHTML = f.length ? f.slice(0, 300).map((l, k) => `<tr><td>${dt(l.data)}</td><td>${esc(l.cliente) || "—"}</td><td>${(l.itens || []).map(i => `<b>${esc(i.nome)}</b>: ${i.todas ? "<i>todas as cores</i>" : esc((i.cores || []).join(", "))}`).join("<br>")}</td><td>${esc(l.por)}${l.ajusteVendedor ? " (ajuste do vendedor)" : ""}</td><td>${esc(l.sol || "")}${l.vendedor ? `<div class="note" style="margin:0">${esc(l.vendedor)}</div>` : ""}</td><td>${l.caminho ? `<button class="lnk" data-lc="${lays.indexOf(l)}" title="${esc(l.caminho.join(" / "))}">📄 ${esc(l.arquivo)}</button>` : `<span class="note">${esc(l.arquivo || "")}</span>`}</td></tr>`).join("")
+      : `<tr><td colspan="6" class="vazio">${pronta ? "Nenhum layout neste período. Os layouts entram aqui a partir de agora, quando o PDF é baixado no gerador com as pastas liberadas." : "Libere as pastas do servidor lá em cima."}</td></tr>`;
+  }
   function mostrar() {
-    const f = filtrados(), cont = s => f.filter(i => (i.status || "Nova") === s).length, fila = $("fVer").value === "fila";
-    $("fMes").disabled = fila;
-    $("kpis").innerHTML = `<div class="kpi"><b>${f.length}</b><span>${fila ? "em aberto" : "no mês"}</span></div>` + STATUS.filter(s => !fila || !FECHADO.includes(s)).map(s => `<div class="kpi"><b>${cont(s)}</b><span>${s}</span></div>`).join("");
+    const ver = $("fVer").value, f = filtrados(), cont = s => f.filter(i => (i.status || "Nova") === s).length, fila = ver === "fila", rot = fila ? "em aberto" : ver === "todas" ? "no total" : "no mês";
+    $("fMes").disabled = ver !== "mes";
+    $("kpis").innerHTML = `<div class="kpi"><b>${f.length}</b><span>solicitações ${rot}</span></div>` + STATUS.filter(s => !fila || !FECHADO.includes(s)).map(s => `<div class="kpi"><b>${cont(s)}</b><span>${s}</span></div>`).join("");
     const mV = new Map(), mP = new Map(), mC = new Map(), mPC = new Map(), mI = new Map(), mPa = new Map();
     for (const i of f) {
       if (i.vendedor) soma(mV, i.vendedor); if (i.impressao) soma(mI, i.impressao); if (i.padrao) soma(mPa, i.padrao);
       for (const p of pares(i)) { soma(mP, p.prod); if (p.todas) { soma(mC, "Todas as cores"); soma(mPC, `${p.prod} · todas`); continue; } for (const c of p.cores) { soma(mC, c); soma(mPC, `${p.prod} · ${c}`); } }
     }
     barras("gVend", mV); barras("gProd", mP); barras("gCor", mC, true); barras("gProdCor", mPC); barras("gImp", mI); barras("gPad", mPa);
-    $("qtd").textContent = f.length ? `${f.length} ${fila ? "em aberto" : "no mês"}` : "";
+    $("qtd").textContent = f.length ? `${f.length} ${rot}` : "";
+    mostrarLayouts();
     $("linhas").innerHTML = f.length ? f.map(i => {
       const st = i.status || "Nova", lays = i.layouts || [];
       const alt = (i.historico || []).filter(h => /^Alteração pedida/.test(h.texto)).pop();
       const gc = pares(i).map(p => `<b>${esc(p.prod)}</b>: ${p.todas ? "<i>todas as cores</i>" : esc(p.cores.join(", "))}`).join("<br>") || esc(i.produto);
       const logos = (i.logos || []).map((l, k) => `<button class="lnk" data-logo="${k}" title="${esc(l.nome)}">logo ${k + 1}</button>`).join("");
+      const anx = (i.anexos || []).map((A, k) => `<button class="lnk" data-anx="${k}" title="${esc(A.tipo)}">📎 ${esc(A.nome)}${A.tipo === "layout antigo" ? " (layout antigo)" : A.tipo === "alteração" ? " (alteração)" : ""}</button>`).join("");
       const ls = lays.map((L, k) => `<button class="lnk" data-lay="${k}" title="${esc(L.caminho.join(" / "))}">📄 ${esc(L.nome)}${L.vendedor ? " (vendedor)" : ""}</button>`).join("");
-      return `<tr data-n="${esc(i.numero)}"${st === "Alteração pedida" ? ' class="alt"' : ""}><td><b>${esc(i.numero)}</b></td><td>${dt(i.data)}</td><td>${esc(i.vendedor)}</td><td>${esc(i.cliente)}${i.obs ? `<div class="note" style="margin:2px 0 0">${esc(i.obs)}</div>` : ""}${alt && st === "Alteração pedida" ? `<div class="altTxt">✏️ ${esc(alt.texto.replace(/^Alteração pedida:\s*/, ""))}</div>` : ""}</td><td>${gc}</td><td>${esc(i.padrao)}<div class="note" style="margin:2px 0 0">${esc(i.impressao)}</div></td>
-        <td>${logos}${ls ? `<div style="margin-top:4px">${ls}</div>` : ""}</td>
+      return `<tr data-n="${esc(i.numero)}"${st === "Alteração pedida" ? ' class="alt"' : ""}><td><b>${esc(i.numero)}</b></td><td>${dt(i.data)}</td><td>${esc(i.vendedor)}</td><td>${esc(i.cliente)}${i.tipo === "alteracao" ? '<div><span class="st st-Alteração-pedida">alterar layout antigo</span></div>' : ""}${i.obs ? `<div class="note" style="margin:2px 0 0">${esc(i.obs)}</div>` : ""}${alt && st === "Alteração pedida" ? `<div class="altTxt">✏️ ${esc(alt.texto.replace(/^Alteração pedida:\s*/, ""))}</div>` : ""}</td><td>${gc}</td><td>${esc(i.padrao)}<div class="note" style="margin:2px 0 0">${esc(i.impressao)}</div></td>
+        <td>${logos}${anx ? `<div style="margin-top:4px">${anx}</div>` : ""}${ls ? `<div style="margin-top:4px">${ls}</div>` : ""}</td>
         <td><span class="st st-${esc(st.replace(/ /g, "-"))}">${esc(st)}</span><br><select class="sSt">${STATUS.map(s => `<option${s === st ? " selected" : ""}>${s}</option>`).join("")}</select></td>
         <td><input class="sResp" value="${esc(i.responsavel)}" placeholder="quem faz"></td>
         <td><div class="acoesT">${/clean/i.test(i.linha || "") ? `<a href="clean.html" class="pri">Abrir Linha Clean</a><a href="index.html?sol=${encodeURIComponent(i.numero)}">Gerador</a>` : `<a href="index.html?sol=${encodeURIComponent(i.numero)}" class="pri">Abrir no gerador</a>`}</div></td></tr>`;
@@ -252,8 +286,12 @@ tr.alt td{background:#fff6f7}
   $("linhas").addEventListener("click", async e => {
     const b = e.target.closest(".lnk"); if (!b) return;
     const rec = todos.find(i => i.numero === b.closest("tr").dataset.n); if (!rec) return;
-    try { abrir(b.dataset.logo !== undefined ? await P.logo(rec, +b.dataset.logo) : await P.arquivo(rec.layouts[+b.dataset.lay].caminho)); }
+    try { abrir(b.dataset.logo !== undefined ? await P.logo(rec, +b.dataset.logo) : b.dataset.anx !== undefined ? await P.anexo(rec, +b.dataset.anx) : await P.arquivo(rec.layouts[+b.dataset.lay].caminho)); }
     catch (err) { alert("Não achei o arquivo na pasta: " + err.message); }
+  });
+  $("layLinhas").addEventListener("click", async e => {
+    const b = e.target.closest("[data-lc]"); if (!b) return;
+    try { abrir(await P.arquivo(lays[+b.dataset.lc].caminho)); } catch (err) { alert("Não achei o PDF na pasta (pode ter sido movido ou renomeado): " + err.message); }
   });
   for (const id of ["fVer", "fMes", "fVend", "fSt", "fLinha"]) $(id).addEventListener("change", mostrar);
   $("fBusca").addEventListener("input", mostrar);

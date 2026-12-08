@@ -42,12 +42,13 @@
       { s: "#pastaBar", t: "Pastas do servidor", x: "Na primeira vez neste computador, escolha a pasta Clientes e depois a pasta do sistema (W:\\MARKETING\\wilson). Quando o navegador pedir de novo, é só clicar em Liberar as pastas.", sempre: true },
       { s: "#vendBox", t: "1. Seu nome", x: "Vem do seu perfil. Para trocar, clique no seu nome no rodapé do menu." },
       { s: "#cliente", t: "2. Cliente", x: "O nome do cliente ou da empresa, de preferência igual ao nome da pasta dele no servidor." },
-      { s: "#drop", t: "3. Logos", x: "Arraste as logos que o cliente mandou (pode ser mais de uma), clique para escolher ou cole com Ctrl+V. Com 2 logos, diga se é frente e verso ou versão 1 ou versão 2 (o cliente escolhe uma)." },
+      { s: "#tipoSol", t: "Layout novo ou alteração", x: "Para mudar um layout que o cliente já tem, escolha Alterar um layout antigo: anexe o PDF ou a imagem do layout, a logo nova (se tiver) e escreva na observação o que mudar." },
+      { s: "#drop", t: "3. Logos", x: "Arraste as logos que o cliente mandou (pode ser mais de uma), clique para escolher ou cole com Ctrl+V. Com 2 ou 3 logos, diga se é frente e verso ou se cada logo é uma versão (o cliente escolhe uma)." },
       { s: "#prods", t: "4. Garrafas e cores", x: "Escolha a linha (Fitness ou Clean), marque as garrafas e, em cada uma, clique em todas as cores que o cliente quer." },
       { s: "#padroes", t: "5. Padrão da arte", x: "Fitness: logo colorida ou de 1 cor. Clean: A (nome + contato), B (símbolo + nome + contato) ou C (só o nome)." },
       { s: "#impressao", t: "6. Impressão", x: "Serigrafia, Digital (UV) ou Ambos." },
       { s: "#bEnviar", t: "7. Enviar", x: "Confira o resumo e envie. Sai um número (ex.: SOL-0012) e o marketing já vê na fila." },
-      { s: "#abPeds", t: "Meus pedidos", x: "Aqui ficam as suas solicitações com o status. Quando o marketing salva o layout na pasta do cliente, o PDF aparece no pedido. Dá para ajustar garrafas e cores você mesmo (tirar ou acrescentar), pedir alteração ao marketing ou copiar o pedido." }
+      { s: "#abPeds", t: "Meus pedidos", x: "Aqui ficam as suas solicitações com o status. Quando o marketing salva o layout na pasta do cliente, o PDF aparece no pedido. Dá para ajustar garrafas e cores você mesmo (tirar ou acrescentar), pedir alteração ao marketing (dá para anexar logo nova ou outro arquivo) ou copiar o pedido." }
     ],
     geradorVendedor: [
       { t: "Ajustar o layout", x: "Aqui você acrescenta ou tira garrafas e cores. Logo, tamanho e texto continuam com o marketing." },
@@ -57,9 +58,10 @@
     demandas: [
       { t: "Solicitações", x: "A fila do marketing: tudo o que os vendedores pediram, lido da pasta Clientes do servidor. Embaixo fica o painel do mês (quem pediu mais, garrafas e cores)." },
       { s: "#pastaBar", t: "Pastas do servidor", x: "Na primeira vez, escolha a pasta Clientes e depois a pasta do sistema (W:\\MARKETING\\wilson). Depois é só liberar quando o navegador pedir.", sempre: true },
-      { s: "#fVer", t: "Fila ou mês", x: "Fila em aberto mostra tudo o que não foi aprovado nem cancelado, de qualquer mês. Mês escolhido mostra o mês inteiro para o fechamento." },
+      { s: "#fVer", t: "Todas, mês ou fila", x: "Todas mostra o histórico completo. Mês escolhido mostra o mês inteiro para o fechamento. Fila em aberto mostra só o que falta fazer (sem aprovadas e canceladas)." },
       { s: "#linhas", t: "Fila", x: "Clique em Abrir no gerador: a logo, o cliente, as garrafas e as cores já entram. Ao baixar o PDF, a janela abre na pasta do cliente e o sistema guarda o caminho para o vendedor achar. Linha vermelha = alteração pedida." },
       { s: "#gVend", t: "Painel do mês", x: "Solicitações por vendedor, garrafas e cores mais pedidas, impressão e padrão. Segue os filtros lá de cima." },
+      { s: "#cardLay", t: "Layouts feitos", x: "Todo PDF baixado no gerador entra aqui, com ou sem solicitação: quantos layouts, garrafas e cores que mais saem, clientes e o PDF de cada um." },
       { s: "#vendLista", t: "Vendedores", x: "A lista de nomes que aparece quando o vendedor entra no sistema. Um nome por linha." }
     ],
     melhorarClean: [

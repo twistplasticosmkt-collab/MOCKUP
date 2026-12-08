@@ -28,7 +28,7 @@
     });
   }
   async function bdOp(modo, f) { const db = await bd(); return new Promise((ok, no) => { const t = db.transaction("h", modo), q = f(t.objectStore("h")); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }); }
-  const handles = {}, cacheSol = new Map();
+  const handles = {}, cacheSol = new Map(), cacheLay = new Map();
   async function handleGuardado(qual = "clientes") { if (handles[qual]) return handles[qual]; try { handles[qual] = await bdOp("readonly", s => s.get(qual)); } catch (e) { handles[qual] = null; } return handles[qual] || null; }
 
   const P = window.TwistPasta = {
@@ -116,6 +116,40 @@
       const L = rec.logos[i], dl = await (await this.dirSol()).getDirectoryHandle("logos");
       const f = await (await dl.getFileHandle(L.arquivo)).getFile();
       return new File([f], L.nome || L.arquivo, { type: f.type });
+    },
+    /* ----- histórico de layouts feitos (um arquivo pequeno por PDF, numa pasta por mês) ----- */
+    async registrarLayout(r) {
+      const b = await (await this.sistema()).getDirectoryHandle("layouts", { create: true }), d = await b.getDirectoryHandle(r.data.slice(0, 7), { create: true });
+      await this.gravarJson(d, `L-${r.data.replace(/[:.]/g, "-")}-${Math.random().toString(36).slice(2, 6)}.json`, r);
+    },
+    async layouts(meses) {                                 // meses: lista "AAAA-MM" ou null = tudo
+      const b = await (await this.sistema()).getDirectoryHandle("layouts", { create: true }), out = [];
+      for await (const [m, h] of b.entries()) {
+        if (h.kind !== "directory" || (meses && !meses.includes(m))) continue;
+        for await (const [n, f] of h.entries()) {
+          if (f.kind !== "file" || !n.endsWith(".json")) continue;
+          const k = m + "/" + n, c = cacheLay.get(k);
+          if (c) { out.push(c); continue; }
+          try { const r = JSON.parse(await (await f.getFile()).text()); cacheLay.set(k, r); out.push(r); } catch (e) {}
+        }
+      }
+      return out.sort((a, b) => (a.data < b.data ? 1 : -1));
+    },
+    /* anexos: layout antigo, logo nova de uma alteração… (pasta solicitacoes/anexos) */
+    async anexar(rec, files, tipo, quem) {
+      const d = await (await this.dirSol()).getDirectoryHandle("anexos", { create: true });
+      rec.anexos = rec.anexos || [];
+      for (const f of files) {
+        const nomeLimpo = (f.name || "arquivo").replace(/[\\/:*?"<>|]/g, "-").slice(-60), arq = `${rec.numero}-${rec.anexos.length + 1}-${nomeLimpo}`;
+        await this.gravar(d, arq, f);
+        rec.anexos.push({ arquivo: arq, nome: f.name || arq, tipo, quando: new Date().toISOString(), por: quem || "" });
+      }
+      return rec;
+    },
+    async anexo(rec, i) {
+      const A = rec.anexos[i], d = await (await this.dirSol()).getDirectoryHandle("anexos");
+      const f = await (await d.getFileHandle(A.arquivo)).getFile();
+      return new File([f], A.nome || A.arquivo, { type: f.type });
     },
     historico(rec, quem, texto) { (rec.historico = rec.historico || []).push({ quando: new Date().toISOString(), quem, texto }); },
 

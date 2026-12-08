@@ -82,6 +82,13 @@
   /* ---------- marketing ---------- */
   async function abrirMarketing() {
     G.status("Carregando a solicitação…");
+    // alterar layout antigo: se o PDF antigo foi feito neste gerador, abre ele inteiro (logo, garrafas, ajustes)
+    rec.abriuAntigo = false;
+    if (rec.tipo === "alteracao") {
+      const k = (rec.anexos || []).findIndex(A => A.tipo === "layout antigo" && /\.pdf$/i.test(A.nome));
+      if (k >= 0) { try { const p = await G.lerPedidoDoPdf(await P.anexo(rec, k)); if (p) { await G.aplicarPedido(p); rec.abriuAntigo = true; } } catch (e) {} }
+    }
+    if (rec.abriuAntigo) { if (rec.status === "Nova") { rec.status = "Em arte"; rec.responsavel = rec.responsavel || eu; P.historico(rec, eu, "Layout antigo aberto no gerador"); await P.salvar(rec); } desenharMarketing(); G.status(`Layout antigo da ${num} aberto no gerador. Faça a alteração pedida e baixe o PDF.`); return; }
     const cli = document.getElementById("cliente"); cli.value = rec.cliente || ""; G.autoTitulo();
     const ls = rec.logos || [];
     for (let i = 0; i < Math.min(5, ls.length); i++) {          // logos 1 a 5 (da 3ª em diante são variações)
@@ -112,10 +119,13 @@
       <ul>${its.map(i => `<li><b>${esc(i.nome)}</b>: ${esc((i.cores || []).join(", "))}</li>`).join("")}</ul>
       ${rec.obs ? `<div class="obs">📝 ${esc(rec.obs)}</div>` : ""}
       ${ultimaAlteracao()}
+      ${rec.tipo === "alteracao" ? `<div class="obs" style="border-color:#c8102e">♻️ <b>Alterar layout antigo</b>${rec.abriuAntigo ? " — aberto aqui com tudo (feito neste gerador)." : " — o PDF antigo não é deste gerador: monte pelo anexo."}</div>` : ""}
+      ${(rec.anexos || []).length ? `<div style="margin-top:6px">Anexos: ${rec.anexos.map((A, i) => `<a href="#" data-a="${i}">📎 ${esc(A.nome)}</a>${A.tipo ? ` <span style="color:#7a7f8c">(${esc(A.tipo)})</span>` : ""}`).join(" · ")}</div>` : ""}
       <div style="margin-top:6px">Logos: ${ls.map((l, i) => `<a href="#" data-l="${i}">${i < 5 ? `logo ${i + 1}` : esc(l.nome)}</a>`).join(" · ") || "—"}${ls.length > 5 ? ' <span style="color:#7a5">(as 5 primeiras já estão no gerador)</span>' : ""}</div>
       <div style="margin-top:6px">Pasta do cliente: ${dirCliente ? `<b>${esc(P.nome())}/${esc(dirCliente.name)}</b>` : `<b style="color:#a15c00">não achei pelo nome</b> — na janela de salvar, entre na pasta do cliente (o sistema lembra nas próximas). Cliente novo: crie a pasta ali com "Nova pasta"`}</div>
       ${/clean/i.test(rec.linha || "") ? '<div class="obs">Linha Clean: faça a arte em <a href="clean.html">Linha Clean</a>.</div>' : ""}`;
     ban.querySelectorAll("[data-l]").forEach(a => a.onclick = async e => { e.preventDefault(); abrirArquivo(await P.logo(rec, +a.dataset.l)); });
+    ban.querySelectorAll("[data-a]").forEach(a => a.onclick = async e => { e.preventDefault(); abrirArquivo(await P.anexo(rec, +a.dataset.a)); });
   }
   function ultimaAlteracao() {
     const h = (rec.historico || []).filter(x => /^Alteração pedida/.test(x.texto)).pop();
@@ -147,7 +157,25 @@
     if (vend && rec) o.suggestedName = G.nomePdf().replace(/\.pdf$/i, "") + " - ajuste " + new Date().toLocaleDateString("pt-BR").replace(/\//g, "-") + ".pdf";
     return o;
   };
+  /* histórico de layouts: todo PDF baixado vira um registro na pasta do sistema (painel: quantos layouts, garrafas e cores) */
+  async function registrarLayout(destino) {
+    try {
+      if ((await P.estado()) !== "ok") return;
+      const itens = [];
+      for (const [k, st] of Object.entries(G.est.prods)) {
+        const prod = G.CAT[k]; if (!st.ativo || !prod) continue;
+        const ids = new Set(st.cores); for (const v of Object.values(st.coresLogo || {})) v.forEach(i => ids.add(i));
+        const cores = prod.cores.filter(c => ids.has(c.id)).map(c => c.n); if (!cores.length) continue;
+        itens.push({ k, nome: prod.nome, cores, todas: cores.length === prod.cores.length });
+      }
+      if (!itens.length) return;
+      let cam = null; try { if (destino) cam = await P.caminho(destino); } catch (e) {}
+      await P.registrarLayout({ data: new Date().toISOString(), por: eu, cliente: cliIn.value.trim(), sol: rec ? num : "", vendedor: rec ? rec.vendedor || "" : "",
+        itens, logos: G.est.logos.filter((l, i) => l && i !== 2).length, arquivo: cam ? cam[cam.length - 1] : (destino ? destino.name : G.nomePdf()), caminho: cam || null, ajusteVendedor: !!vend });
+    } catch (e) {}
+  }
   G.depoisSalvar = async destino => {
+    registrarLayout(destino);
     if (!destino) return;
     const s = G.statusEl;
     if (!rec) {                                       // sem solicitação: só lembra a pasta desse cliente

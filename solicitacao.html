@@ -177,7 +177,8 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 .ped .its{font-size:13.5px;margin-top:6px;line-height:1.6}
 .ped .lays{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px}
 .ped .lays button,.ped .acts button{border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 12px;font:600 13.5px Archivo,sans-serif;cursor:pointer;color:var(--ink)}
-.ped .lays button:before{content:"📄 "}
+.ped .lays button:not(.anx):before{content:"📄 "}
+.anexoAlt input{display:block;margin-top:6px;font:14px Archivo,sans-serif}
 .ped .acts{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
 .ped .acts .pri{background:#c8102e;border-color:#c8102e;color:#fff}
 .ped .alt{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
@@ -195,7 +196,19 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
       <label class="campo">Vendedor<span id="vendBox"></span></label>
       <label class="campo">Cliente<input type="text" id="cliente" placeholder="Nome do cliente ou da empresa (igual ao nome da pasta)"></label>
     </div>
-    <label class="campo">Logos do cliente <span style="font-weight:400">pode mandar mais de uma (ex.: logo 1 na frente, logo 2 no verso)</span></label>
+    <label class="campo">Tipo</label>
+    <div class="opcs" id="tipoSol">
+      <label><input type="radio" name="tipo" value="novo" checked> Layout novo</label>
+      <label><input type="radio" name="tipo" value="alteracao"> Alterar um layout antigo</label>
+    </div>
+    <div id="antigoBox" hidden>
+      <label class="campo">Layout antigo <span style="font-weight:400">o PDF ou a imagem do layout que o cliente já tem</span></label>
+      <div class="drop" id="dropAnt" tabindex="0"><b>Arraste o layout antigo aqui</b><span>ou clique para escolher</span><span>PDF, PNG ou JPG</span></div>
+      <input type="file" id="arqAnt" accept="image/*,.pdf,application/pdf" multiple hidden>
+      <div class="logos" id="antigos"></div>
+      <p class="note" style="margin:6px 0 0">Embaixo, mande só o que muda: logo nova (se tiver), garrafas e cores (se mudar) e, na observação, o que alterar.</p>
+    </div>
+    <label class="campo" id="rotLogos">Logos do cliente <span style="font-weight:400">pode mandar mais de uma (ex.: logo 1 na frente, logo 2 no verso)</span></label>
     <div class="drop" id="drop" tabindex="0"><b>Arraste as logos aqui</b><span>ou clique para escolher · também dá para colar (Ctrl+V)</span><span>PNG, JPG, SVG ou PDF</span></div>
     <input type="file" id="arq" accept="image/*,.svg,.pdf,application/pdf" multiple hidden>
     <div class="logos" id="logos"></div>
@@ -239,7 +252,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     clean: [["A · Nome + contato", "nome em cima, WhatsApp ou telefone embaixo"], ["B · Símbolo + nome + contato", "símbolo à esquerda"], ["C · Só o nome", "nome ocupando a área toda"]]
   };
   const perfil = (A && A.perfil()) || {}, souVend = perfil.tipo === "vend";
-  const st = { logos: [], fotos: {}, pasta: false, todos: [] };
+  const st = { logos: [], antigos: [], fotos: {}, pasta: false, todos: [] };
 
   // vendedor: o do perfil (o marketing pode pedir em nome de um vendedor)
   $("vendBox").innerHTML = souVend ? `<span class="vendFixo" id="vend" data-v="${esc(perfil.nome)}">${esc(perfil.nome)}</span>`
@@ -332,6 +345,31 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
   }
   $("logos").addEventListener("click", e => { const b = e.target.closest(".x"); if (!b) return; st.logos.splice(+b.dataset.i, 1); mostrarLogos(); resumo(); });
 
+  /* ---------------- alterar layout antigo ---------------- */
+  const dAnt = $("dropAnt");
+  dAnt.addEventListener("click", () => $("arqAnt").click());
+  dAnt.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") $("arqAnt").click(); });
+  dAnt.addEventListener("dragover", e => { e.preventDefault(); dAnt.classList.add("sobre"); });
+  dAnt.addEventListener("dragleave", () => dAnt.classList.remove("sobre"));
+  dAnt.addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); dAnt.classList.remove("sobre"); pegarAnt([...e.dataTransfer.files]); });
+  $("arqAnt").addEventListener("change", () => { pegarAnt([...$("arqAnt").files]); $("arqAnt").value = ""; });
+  function pegarAnt(files) {
+    for (const f of files) { if (f.size > 40e6) { erro(`${f.name}: arquivo muito grande (máx. 40 MB).`); continue; } st.antigos.push({ blob: f, nome: f.name, url: URL.createObjectURL(f), pdf: /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) }); }
+    mostrarAntigos(); resumo();
+  }
+  function mostrarAntigos() {
+    $("antigos").innerHTML = st.antigos.map((l, i) => `<figure>${l.pdf ? '<div class="pdf">📄</div>' : `<img alt="" src="${l.url}">`}<figcaption>${esc(l.nome)}</figcaption><button class="x" data-i="${i}" title="Tirar">✕</button></figure>`).join("");
+  }
+  $("antigos").addEventListener("click", e => { const b = e.target.closest(".x"); if (!b) return; st.antigos.splice(+b.dataset.i, 1); mostrarAntigos(); resumo(); });
+  function tipoMudou() {
+    const alt = val("tipo") === "alteracao";
+    $("antigoBox").hidden = !alt;
+    $("rotLogos").innerHTML = alt ? 'Logo nova <span style="font-weight:400">(só se o cliente trocou a logo)</span>' : 'Logos do cliente <span style="font-weight:400">pode mandar mais de uma (ex.: logo 1 na frente, logo 2 no verso)</span>';
+    $("obs").placeholder = alt ? "O que alterar no layout antigo (obrigatório). Ex.: trocar a logo pela nova, só na garrafa preta" : "Ex.: o cliente quer a logo maior, só o nome, outro telefone…";
+    resumo();
+  }
+  document.querySelectorAll("input[name=tipo]").forEach(r => r.addEventListener("change", tipoMudou));
+
   /* ---------------- resumo e envio ---------------- */
   const val = n => (document.querySelector(`input[name=${n}]:checked`) || {}).value || "";
   function itens() {
@@ -348,11 +386,17 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     const l = $("linha").value, its = itens();
     return { vendedor: vendedor(), cliente: $("cliente").value.trim(), linha: l === "fitness" ? "Linha Fitness" : "Linha Clean",
       produto: its.map(i => i.nome).join(", "), cor: its.length && its.every(i => i.cores.length) ? its.map(i => `${i.nome}: ${i.cores.join(", ")}`).join(" | ") : "",
-      itens: its, padrao: val("pad"), impressao: val("imp"), obs: $("obs").value.trim(), usoLogos: st.logos.length > 1 ? val("uso") : "" };
+      itens: its, padrao: val("pad"), impressao: val("imp"), obs: $("obs").value.trim(), usoLogos: st.logos.length > 1 ? val("uso") : "", tipo: val("tipo") || "novo" };
   }
   function resumo() {
     const d = dados(), lin = (r, v) => `<dt>${r}</dt><dd>${v ? v : '<span style="color:#c8102e">falta</span>'}</dd>`;
     const prods = d.itens.length ? d.itens.map(i => `${esc(i.nome)}: ${i.todas ? `<b>todas as cores</b>${i.cores.length > 1 ? ` (${i.cores.length})` : ""}` : esc(i.cores.join(", "))}`).join("<br>") : "";
+    const opc = (r, v) => `<dt>${r}</dt><dd>${v || '<span class="note">—</span>'}</dd>`;
+    if (d.tipo === "alteracao") {
+      $("resumo").innerHTML = lin("Vendedor", d.vendedor && esc(d.vendedor)) + lin("Cliente", d.cliente && esc(d.cliente)) + lin("Layout antigo", st.antigos.map(a => esc(a.nome)).join("<br>")) + lin("O que alterar", d.obs && esc(d.obs)) + opc("Logo nova", st.logos.map(l => esc(l.nome)).join("<br>")) + opc("Garrafas e cores", prods);
+      $("bEnviar").textContent = st.pasta ? "Enviar alteração" : "Libere as pastas do servidor (lá em cima) para enviar";
+      $("selResumo").innerHTML = '<span class="note">Alteração de layout antigo</span>'; return;
+    }
     $("resumo").innerHTML = lin("Vendedor", d.vendedor && esc(d.vendedor)) + lin("Cliente", d.cliente && esc(d.cliente)) + lin("Garrafas e cores", prods) + lin("Padrão da arte", d.padrao && esc(d.padrao)) + lin("Impressão", d.impressao && esc(d.impressao)) + lin(st.logos.length > 1 ? `Logos (${st.logos.length})` : "Logo", st.logos.map((l, i) => `Logo ${i + 1}: ${esc(l.nome)}`).join("<br>") + (d.usoLogos ? `<br><i>${{ verso: "logo 1 na frente, logo 2 atrás", versoes: "versões (cliente escolhe uma)", juntas: "as duas juntas na frente" }[d.usoLogos]}</i>` : ""));
     $("bEnviar").textContent = st.pasta ? "Enviar solicitação" : "Libere as pastas do servidor (lá em cima) para enviar";
     const box = $("selResumo"), figs = [];
@@ -366,17 +410,24 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
   $("bEnviar").addEventListener("click", async () => {
     if (!st.pasta) { $("pastaBar").scrollIntoView({ block: "center" }); const b = $("pastaBar").querySelector("button"); if (b) b.focus(); return; }
     const d = dados(), falta = [];
-    if (!d.vendedor) falta.push("o seu nome"); if (!d.cliente) falta.push("o cliente"); if (!st.logos.length) falta.push("a logo");
-    if (!d.itens.length) falta.push("as garrafas"); else if (!d.cor) falta.push("a cor de cada garrafa");
-    if (!d.padrao) falta.push("o padrão da arte"); if (!d.impressao) falta.push("o tipo de impressão");
+    const alt = d.tipo === "alteracao";
+    if (!d.vendedor) falta.push("o seu nome"); if (!d.cliente) falta.push("o cliente");
+    if (alt) { if (!st.antigos.length) falta.push("o layout antigo"); if (!d.obs) falta.push("o que alterar (na observação)"); }
+    else {
+      if (!st.logos.length) falta.push("a logo");
+      if (!d.itens.length) falta.push("as garrafas"); else if (!d.cor) falta.push("a cor de cada garrafa");
+      if (!d.padrao) falta.push("o padrão da arte"); if (!d.impressao) falta.push("o tipo de impressão");
+    }
     if (falta.length) { erro("Falta preencher: " + falta.join(", ") + "."); return; }
     const b = $("bEnviar"); b.disabled = true; b.textContent = "Enviando…"; $("msg").innerHTML = "";
     try {
       const rec = Object.assign(d, { data: new Date().toISOString(), status: "Nova", responsavel: "", historico: [], layouts: [] });
       P.historico(rec, d.vendedor, "Solicitação enviada");
+      if (alt) P.historico(rec, d.vendedor, "Alterar layout antigo: " + d.obs);
       const r = await P.nova(rec, st.logos.map(l => ({ blob: l.blob, nome: l.nome })));
+      if (alt && st.antigos.length) { await P.anexar(r, st.antigos.map(a => a.blob), "layout antigo", d.vendedor); await P.salvar(r); }
       $("msg").innerHTML = `<div class="ok"><b>Solicitação ${r.numero} enviada!</b><br>O marketing já vê na lista. Acompanhe em <a href="#pedidos">Meus pedidos</a>: quando o layout ficar pronto, o PDF aparece lá.</div>`;
-      $("cliente").value = ""; $("obs").value = ""; st.logos = []; mostrarLogos();
+      $("cliente").value = ""; $("obs").value = ""; st.logos = []; mostrarLogos(); st.antigos = []; mostrarAntigos();
       document.querySelectorAll("input[name=imp]").forEach(i => i.checked = false); montarProdutos(); contarPedidos();
     } catch (e) { erro("Não foi enviada: " + esc(e.message)); }
     b.disabled = false; resumo();
@@ -398,11 +449,12 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     box.innerHTML = st.todos.map(r => {
       const s = r.status || "Nova", lays = r.layouts || [];
       return `<div class="ped" data-n="${esc(r.numero)}">
-        <div class="top"><b class="n">${esc(r.numero)}</b><span class="cli">${esc(r.cliente)}</span><span class="stt ${esc(s.replace(/ /g, "-"))}">${esc(s)}</span>${souVend ? "" : `<span class="note">${esc(r.vendedor)}</span>`}<span class="dt">${dt(r.data)}</span></div>
+        <div class="top"><b class="n">${esc(r.numero)}</b><span class="cli">${esc(r.cliente)}</span><span class="stt ${esc(s.replace(/ /g, "-"))}">${esc(s)}</span>${souVend ? "" : `<span class="note">${esc(r.vendedor)}</span>`}${r.tipo === "alteracao" ? '<span class="stt">alteração de layout antigo</span>' : ""}<span class="dt">${dt(r.data)}</span></div>
+        ${(r.anexos || []).length ? `<div class="lays">${r.anexos.map((A, i) => `<button type="button" class="anx" data-anx="${i}" title="${esc(A.tipo)}">📎 ${esc(A.nome)}</button>`).join("")}</div>` : ""}
         <div class="its">${(r.itens || []).map(i => `<b>${esc(i.nome)}</b>: ${i.todas ? "todas as cores" : esc((i.cores || []).join(", "))}`).join("<br>")}<br><span class="note">${esc(r.padrao)} · ${esc(r.impressao)}</span></div>
         ${lays.length ? `<div class="lays">${lays.map((L, i) => `<button type="button" data-lay="${i}" title="${esc(L.caminho.join(" / "))}">${esc(L.nome)}${i === lays.length - 1 ? " (último)" : ""}</button>`).join("")}</div>` : '<div class="note" style="margin-top:6px">O layout aparece aqui quando o marketing salvar na pasta do cliente.</div>'}
         <div class="acts">${lays.length ? `<button type="button" class="pri" data-a="tirar">Ajustar garrafas e cores</button>` : ""}<button type="button" data-a="alterar">${lays.length ? "Pedir alteração ao marketing" : "Mudar a solicitação"}</button><button type="button" data-a="repetir">Pedir de novo (copiar)</button></div>
-        <div class="alt" hidden><label class="campo" style="margin-top:0">O que precisa mudar?<textarea placeholder="Ex.: o cliente quer a logo maior e só a cor preta"></textarea></label><div class="acts"><button type="button" class="pri" data-a="enviarAlt">Enviar para o marketing</button><button type="button" data-a="cancelarAlt">Cancelar</button></div></div>
+        <div class="alt" hidden><label class="campo" style="margin-top:0">O que precisa mudar?<textarea placeholder="Ex.: o cliente quer a logo maior e só a cor preta"></textarea></label><label class="campo anexoAlt">Anexar arquivo <span style="font-weight:400">(opcional: logo nova, referência…)</span><input type="file" multiple accept="image/*,.pdf,.svg,.ai,.cdr,.eps,application/pdf"></label><div class="acts"><button type="button" class="pri" data-a="enviarAlt">Enviar para o marketing</button><button type="button" data-a="cancelarAlt">Cancelar</button></div></div>
         ${(r.historico || []).length ? `<ul class="hist2">${r.historico.slice(-4).reverse().map(h => `<li>${dt(h.quando)} · <b>${esc(h.quem)}</b>: ${esc(h.texto)}</li>`).join("")}</ul>` : ""}
       </div>`;
     }).join("");
@@ -411,6 +463,10 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     const card = e.target.closest(".ped"); if (!card) return;
     const r = st.todos.find(x => x.numero === card.dataset.n); if (!r) return;
     const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.anx !== undefined) {
+      try { const f = await P.anexo(r, +b.dataset.anx), u = URL.createObjectURL(f); window.open(u, "_blank"); setTimeout(() => URL.revokeObjectURL(u), 60000); } catch (err) { alert("Não achei o arquivo: " + err.message); }
+      return;
+    }
     if (b.dataset.lay !== undefined) {
       try { const f = await P.arquivo(r.layouts[+b.dataset.lay].caminho), u = URL.createObjectURL(f); window.open(u, "_blank"); setTimeout(() => URL.revokeObjectURL(u), 60000); }
       catch (err) { alert("Não achei o PDF na pasta (ele pode ter sido movido ou renomeado): " + err.message); }
@@ -424,8 +480,9 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
       const t = card.querySelector(".alt textarea").value.trim(); if (!t) return card.querySelector(".alt textarea").focus();
       b.disabled = true;
       try {
-        const atual = (await P.ler(r.numero)) || r;
-        atual.status = "Alteração pedida"; P.historico(atual, vendedor() || perfil.nome || "Vendedor", "Alteração pedida: " + t);
+        const atual = (await P.ler(r.numero)) || r, quem = vendedor() || perfil.nome || "Vendedor", fs = [...card.querySelector(".anexoAlt input").files];
+        if (fs.length) await P.anexar(atual, fs, "alteração", quem);
+        atual.status = "Alteração pedida"; P.historico(atual, quem, "Alteração pedida: " + t + (fs.length ? ` (+${fs.length} arquivo${fs.length > 1 ? "s" : ""}: ${fs.map(f => f.name).join(", ")})` : ""));
         await P.salvar(atual); await meusPedidos();
       } catch (err) { alert("Não foi enviada: " + err.message); b.disabled = false; }
     }
