@@ -55,6 +55,7 @@
   .drop .tirar{position:absolute;top:5px;right:7px;border:0;background:none;color:var(--vm);font-size:16px;cursor:pointer;display:none}
   .drop.tem .tirar{display:block}
   .drop[hidden]{display:none}
+  [data-so][hidden]{display:none!important}
   .drop .acoes{display:none;gap:4px;margin-top:6px;flex-wrap:wrap;justify-content:center}
   .drop.tem .acoes{display:flex}
   .drop .acoes button{font:600 11px inherit;border:1px solid #dde1e7;background:#fff;border-radius:7px;padding:4px 7px;cursor:pointer;color:#14171c}
@@ -235,6 +236,9 @@
       <span>Cor logo 1</span><span class="corL"><select id="cor0" class="vira-seg"><option value="geral">Igual</option><option value="padrao">Twist</option><option value="original">Original</option><option value="unica">Uma cor</option></select><input type="color" id="corU0" value="#000000" title="Cor da logo 1" hidden></span>
       <span class="so-l2">Cor logo 2</span><span class="corL so-l2"><select id="cor1" class="vira-seg so-l2"><option value="geral">Igual</option><option value="padrao">Twist</option><option value="original">Original</option><option value="unica">Uma cor</option></select><input type="color" id="corU1" value="#000000" title="Cor da logo 2" hidden></span>
       <span class="so-tx">Cor texto</span><span class="corL so-tx"><select id="cor2" class="vira-seg so-tx"><option value="geral">Igual</option><option value="padrao">Twist</option><option value="original">Original</option><option value="unica">Uma cor</option></select><input type="color" id="corU2" value="#000000" title="Cor do texto" hidden></span>
+      <span data-so="3">Cor logo 3</span><span class="corL" data-so="3"><select id="cor3" class="vira-seg"><option value="geral">Igual</option><option value="padrao">Twist</option><option value="original">Original</option><option value="unica">Uma cor</option></select><input type="color" id="corU3" value="#000000" title="Cor da logo 3" hidden></span>
+      <span data-so="4">Cor logo 4</span><span class="corL" data-so="4"><select id="cor4" class="vira-seg"><option value="geral">Igual</option><option value="padrao">Twist</option><option value="original">Original</option><option value="unica">Uma cor</option></select><input type="color" id="corU4" value="#000000" title="Cor da logo 4" hidden></span>
+      <span data-so="5">Cor logo 5</span><span class="corL" data-so="5"><select id="cor5" class="vira-seg"><option value="geral">Igual</option><option value="padrao">Twist</option><option value="original">Original</option><option value="unica">Uma cor</option></select><input type="color" id="corU5" value="#000000" title="Cor da logo 5" hidden></span>
     </div>
     <div class="mut" style="margin-top:7px">Padrão Twist: cor da tampa, branca nas garrafas coloridas. Com mais de uma arte, cada uma pode ter a sua cor: "Igual" segue a escolha acima (ex.: logo 1 Original e logo 2 Twist). Tamanho, altura e cor por produto ficam no card de cada produto.</div>
   </div>
@@ -330,7 +334,7 @@ function tintaDe(prod, item){
 }
 /* cor de cada arte (0 = logo 1, 1 = logo 2, 2 = texto): "Igual acima" segue a cor geral */
 function tintaArte(n, base, padrao){
-  const k = n >= 3 ? 1 : n, el = $('#cor'+k), m = el ? el.value : "geral";
+  const k = n, el = $('#cor'+k), m = el ? el.value : "geral";        // cada logo tem a sua cor (logos 3 a 5 também)
   if (m === "geral") return base;
   if (m === "original") return null;
   if (m === "unica") return $('#corU'+k).value;
@@ -1090,6 +1094,7 @@ function visibilidade(){
   b.style.setProperty('--ncol', 1 + (l2 ? 1 : 0) + (tx ? 1 : 0));
   document.querySelectorAll('.tab').forEach(t => t.style.display = (l2 || tx) ? "" : "grid");
   // logos 3 a 5: aparece o próximo quadro só quando o anterior tem logo (ou quando ele mesmo já tem)
+  document.querySelectorAll('[data-so]').forEach(el => el.hidden = !tem(+el.dataset.so));   // cor das logos 3 a 5: só aparece com a logo
   let ant = l2; for (const n of EXTRAS){ const dz = $('#drop'+n); if (dz) dz.hidden = !(ant || tem(n)); ant = tem(n); }
   // botões do ajuste: só os elementos que existem (logo 1 sempre)
   document.querySelectorAll('.prod').forEach(d => {
@@ -1245,7 +1250,7 @@ window.TwistGerador = {
   receber: (f, n) => receber(f, n), aplicarPedido: p => aplicarPedido(p), lerPedidoDoPdf: f => lerPedidoDoPdf(f),
   sincronizarProduto: k => sincronizarProduto(k), visibilidade: () => visibilidade(), agendar: () => agendar(),
   autoTitulo: () => autoTitulo(), nomePdf: () => nomePdf(), status: t => { $('#status').textContent = t; },
-  get statusEl(){ return $('#status'); }, get ultimoPdf(){ return ultimoPdf; },
+  get statusEl(){ return $('#status'); }, atualizarSegs: () => atualizarSegs(), get ultimoPdf(){ return ultimoPdf; },
   adicionar(prod, imagens){
     CAT[prod.chave] = prod; pacotes[prod.chave] = Promise.resolve(imagens);
     for (const k of Object.keys(cacheAsset)) if (k.startsWith(prod.chave + "/")) delete cacheAsset[k];
@@ -1328,7 +1333,7 @@ function aplicarLogo(n, res){
   dz.querySelector('.nome').textContent = res.nome;
   $('#modal').style.display = "none"; visibilidade(); agendar();
   if (n >= 3 && $('#modo2').value !== "opcoes"){        // 3 ou mais variações: cada logo vira uma versão
-    $('#modo2').value = "opcoes"; agendar();
+    $('#modo2').value = "opcoes"; atualizarSegs(); agendar();
     $('#status').textContent = `Logo ${n} recebida: cada logo sai como uma versão (cliente escolhe uma).`;
   }
 }
@@ -1375,9 +1380,9 @@ function gerarTexto(){
 ['#texto', '#fonte', '#negrito'].forEach(id => $(id).addEventListener('input', () => { gerarTexto(); visibilidade(); agendar(); }));
 $('#ori2').addEventListener('input', agendar);
 
-document.querySelectorAll('input[name=modo], #corUnica, #giro, #modo2, #modoT, #cor0, #cor1, #cor2, #corU0, #corU1, #corU2').forEach(el => el.addEventListener('input', agendar));
-function mostrarCorU(){ [0,1,2].forEach(n => { $('#corU'+n).hidden = $('#cor'+n).value !== "unica"; }); }
-['#cor0','#cor1','#cor2'].forEach(id => $(id).addEventListener('change', mostrarCorU));
+document.querySelectorAll('input[name=modo], #corUnica, #giro, #modo2, #modoT, #cor0, #cor1, #cor2, #cor3, #cor4, #cor5, #corU0, #corU1, #corU2, #corU3, #corU4, #corU5').forEach(el => el.addEventListener('input', agendar));
+function mostrarCorU(){ [0,1,2,3,4,5].forEach(n => { $('#corU'+n).hidden = $('#cor'+n).value !== "unica"; }); }
+['#cor0','#cor1','#cor2','#cor3','#cor4','#cor5'].forEach(id => $(id).addEventListener('change', mostrarCorU));
 montarProdutos(); visibilidade(); resumoMedidas();
 /* Ctrl+V: cola a logo direto. Vai para a Logo 2 se o mouse estiver em cima do quadro dela; senao, Logo 1. */
 let alvoCola = 0;
@@ -1394,7 +1399,7 @@ document.addEventListener('paste', e => {
 
 /* ---------- historico de pedidos (IndexedDB, fica neste navegador) ---------- */
 let pedidoAtual = null, criadoAtual = null;
-const CAMPOS = ['texto', 'fonte', 'ori0', 'ori1', 'ori2', 'modo2', 'modoT', 'giro', 'corUnica', 'cor0', 'cor1', 'cor2', 'corU0', 'corU1', 'corU2'];
+const CAMPOS = ['texto', 'fonte', 'ori0', 'ori1', 'ori2', 'modo2', 'modoT', 'giro', 'corUnica', 'cor0', 'cor1', 'cor2', 'cor3', 'cor4', 'cor5', 'corU0', 'corU1', 'corU2', 'corU3', 'corU4', 'corU5'];
 let banco = null;
 function abrirBanco(){
   if (banco) return banco;

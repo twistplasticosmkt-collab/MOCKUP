@@ -89,7 +89,7 @@
     }
     // como usar as logos (quando o vendedor mandou mais de uma)
     const uso = { verso: "verso", versoes: "opcoes", juntas: "frente" }[rec.usoLogos];
-    const m2 = document.getElementById("modo2"); if (uso && m2) { m2.value = uso; m2.dispatchEvent(new Event("input", { bubbles: true })); m2.dispatchEvent(new Event("change", { bubbles: true })); }
+    const m2 = document.getElementById("modo2"); if (uso && m2) { m2.value = uso; m2.dispatchEvent(new Event("input", { bubbles: true })); m2.dispatchEvent(new Event("change", { bubbles: true })); G.atualizarSegs && G.atualizarSegs(); }
     // garrafas e cores: só os produtos da Linha Fitness existem no gerador
     if (/fitness/i.test(rec.linha || "")) {
       for (const [chave, st] of Object.entries(G.est.prods)) {
