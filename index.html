@@ -54,6 +54,7 @@
   .drop .nome{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .drop .tirar{position:absolute;top:5px;right:7px;border:0;background:none;color:var(--vm);font-size:16px;cursor:pointer;display:none}
   .drop.tem .tirar{display:block}
+  .drop[hidden]{display:none}
   .drop .acoes{display:none;gap:4px;margin-top:6px;flex-wrap:wrap;justify-content:center}
   .drop.tem .acoes{display:flex}
   .drop .acoes button{font:600 11px inherit;border:1px solid #dde1e7;background:#fff;border-radius:7px;padding:4px 7px;cursor:pointer;color:#14171c}
@@ -187,10 +188,11 @@
   <div class="bloco">
     <h2><span class="n">2</span>Envie sua logo</h2>
     <div class="logos">
-      <div class="drop" id="drop0"><b>Logo 1</b><span class="dica mut">Arraste, clique ou cole (Ctrl+V)</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span><div class="acoes"><button data-a="png" title="Baixar esta logo em PNG">⬇ PNG</button><button data-a="svg" title="Vetorizar esta logo e baixar o SVG (grátis)">Vetor SVG</button><button data-a="ai" title="Abrir esta logo no Twist Logo AI (tratar, fotolito, medida em mm)">✨ Logo AI</button></div></div>
+      <div class="drop" id="drop0"><button class="tirar" title="Tirar a logo 1">✕</button><b>Logo 1</b><span class="dica mut">Arraste, clique ou cole (Ctrl+V)</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span><div class="acoes"><button data-a="png" title="Baixar esta logo em PNG">⬇ PNG</button><button data-a="svg" title="Vetorizar esta logo e baixar o SVG (grátis)">Vetor SVG</button><button data-a="ai" title="Abrir esta logo no Twist Logo AI (tratar, fotolito, medida em mm)">✨ Logo AI</button></div></div>
       <div class="drop" id="drop1"><button class="tirar" title="Tirar a logo 2">✕</button><b>Logo 2 <span class="mut">(opcional)</span></b><span class="dica mut">ex.: Instagram · Ctrl+V com o mouse aqui</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span><div class="acoes"><button data-a="png" title="Baixar esta logo em PNG">⬇ PNG</button><button data-a="svg" title="Vetorizar esta logo e baixar o SVG (grátis)">Vetor SVG</button><button data-a="ai" title="Abrir esta logo no Twist Logo AI (tratar, fotolito, medida em mm)">✨ Logo AI</button></div></div>
     </div>
-    <button class="prep" data-n="0"></button><button class="prep" data-n="1"></button>
+    <div class="logos" id="logosExtra" style="margin-top:10px"><div class="drop" id="drop3" hidden><button class="tirar" title="Tirar a logo 3">✕</button><b>Logo 3 <span class="mut">(opcional)</span></b><span class="dica mut">variação: sai como Versão 3 · Ctrl+V com o mouse aqui</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span><div class="acoes"><button data-a="png" title="Baixar esta logo em PNG">⬇ PNG</button><button data-a="svg" title="Vetorizar esta logo e baixar o SVG (grátis)">Vetor SVG</button><button data-a="ai" title="Abrir esta logo no Twist Logo AI (tratar, fotolito, medida em mm)">✨ Logo AI</button></div></div><div class="drop" id="drop4" hidden><button class="tirar" title="Tirar a logo 4">✕</button><b>Logo 4 <span class="mut">(opcional)</span></b><span class="dica mut">variação: sai como Versão 4 · Ctrl+V com o mouse aqui</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span><div class="acoes"><button data-a="png" title="Baixar esta logo em PNG">⬇ PNG</button><button data-a="svg" title="Vetorizar esta logo e baixar o SVG (grátis)">Vetor SVG</button><button data-a="ai" title="Abrir esta logo no Twist Logo AI (tratar, fotolito, medida em mm)">✨ Logo AI</button></div></div><div class="drop" id="drop5" hidden><button class="tirar" title="Tirar a logo 5">✕</button><b>Logo 5 <span class="mut">(opcional)</span></b><span class="dica mut">variação: sai como Versão 5 · Ctrl+V com o mouse aqui</span><div class="xadrez"><img alt=""></div><span class="mut nome"></span><div class="acoes"><button data-a="png" title="Baixar esta logo em PNG">⬇ PNG</button><button data-a="svg" title="Vetorizar esta logo e baixar o SVG (grátis)">Vetor SVG</button><button data-a="ai" title="Abrir esta logo no Twist Logo AI (tratar, fotolito, medida em mm)">✨ Logo AI</button></div></div></div>
+    <button class="prep" data-n="0"></button><button class="prep" data-n="1"></button><button class="prep" data-n="3"></button><button class="prep" data-n="4"></button><button class="prep" data-n="5"></button>
     <input type="file" id="arq" accept=".png,.jpg,.jpeg,.webp,.svg,image/*" hidden>
     <div class="mut" style="margin-top:7px">PNG, JPG, WEBP ou SVG, já tratada (sem fundo, 2D). Fundo branco sai sozinho.</div>
     <div class="sub">Texto (opcional) <span class="mut" style="font-weight:400">Instagram, WhatsApp, telefone, site… uma linha por item</span></div>
@@ -206,7 +208,7 @@
     <div class="cfg">
       <span>Logo 1</span><select id="ori0" class="vira-seg"><option value="h">Horizontal</option><option value="v">Vertical</option><option value="hv">As duas</option></select>
       <span class="so-l2">Logo 2</span><select id="ori1" class="vira-seg so-l2"><option value="h">Horizontal</option><option value="v">Vertical</option><option value="hv">As duas</option></select>
-      <span class="so-l2">Posição</span><select id="modo2" class="vira-seg so-l2"><option value="verso">Atrás (frente e verso)</option><option value="frente">Na frente, junto</option><option value="opcoes">Versão 1 ou versão 2 (cliente escolhe uma)</option></select>
+      <span class="so-l2">Posição</span><select id="modo2" class="vira-seg so-l2"><option value="verso">Atrás (frente e verso)</option><option value="frente">Na frente, junto</option><option value="opcoes">Versões: cada logo é uma opção (até 5) · cliente escolhe uma</option></select>
       <span class="so-tx">Texto</span><select id="ori2" class="vira-seg so-tx"><option value="h">Horizontal</option><option value="v">Vertical</option><option value="hv">As duas</option></select>
       <span class="so-tx">Posição</span><select id="modoT" class="vira-seg so-tx"><option value="frente">Na frente, junto</option><option value="verso">Atrás (verso)</option></select>
       <span>Vertical</span><select id="giro" class="vira-seg"><option value="anti">↺ Lê de baixo p/ cima</option><option value="hor">↻ Lê de cima p/ baixo</option></select>
@@ -317,10 +319,10 @@ function tintaDe(prod, item){
 }
 /* cor de cada arte (0 = logo 1, 1 = logo 2, 2 = texto): "Igual acima" segue a cor geral */
 function tintaArte(n, base, padrao){
-  const el = $('#cor'+n), m = el ? el.value : "geral";
+  const k = n >= 3 ? 1 : n, el = $('#cor'+k), m = el ? el.value : "geral";
   if (m === "geral") return base;
   if (m === "original") return null;
-  if (m === "unica") return $('#corU'+n).value;
+  if (m === "unica") return $('#corU'+k).value;
   return padrao;
 }
 function nomeModo(prod){
@@ -329,11 +331,12 @@ function nomeModo(prod){
 }
 
 /* ---------- ajuste de cada elemento (0 = logo 1, 1 = logo 2, 2 = texto) ---------- */
-const NOME = ["logo 1", "logo 2", "texto"];
+const NOME = ["logo 1", "logo 2", "texto", "logo 3", "logo 4", "logo 5"];   // 3, 4, 5 = logos 3 a 5 (variações): usam os ajustes da logo 2
+const EXTRAS = [3, 4, 5];
 const PADRAO_TAM = [90, 90, 70];
 function cfgLogo(prod, n){
-  const a = est.prods[prod.chave].aj[n];
-  return { ori: a.ori !== "geral" ? a.ori : $('#ori'+n).value, tam: a.tam / 100, pos: a.pos / 100 };
+  const k = n >= 3 ? 1 : n, a = est.prods[prod.chave].aj[k];
+  return { ori: a.ori !== "geral" ? a.ori : $('#ori'+k).value, tam: a.tam / 100, pos: a.pos / 100 };
 }
 function oriList(prod, n){
   const o = cfgLogo(prod, n).ori, g = $('#giro').value;
@@ -371,8 +374,8 @@ function faces(prod){
   const m2 = modoDe(prod, 1), mt = modoDe(prod, 2);
   const textoFrente = mt === "frente" ? [2] : [];
   if (m2 === "opcoes"){
-    for (const base of [0, 1]) for (const sl of combos(prod, [base, ...textoFrente]))
-      out.push({ slots: sl, tag: `VERSÃO ${base + 1}`, desc: `versão ${base + 1} · ${descr(sl)}` });
+    [0, 1, ...EXTRAS.filter(tem)].forEach((base, i) => { for (const sl of combos(prod, [base, ...textoFrente]))
+      out.push({ slots: sl, tag: `VERSÃO ${i + 1}`, desc: `versão ${i + 1} · ${descr(sl)}` }); });
     return out;
   }
   const frente = [0, ...(m2 === "frente" ? [1] : []), ...textoFrente];
@@ -1068,6 +1071,8 @@ function visibilidade(){
   b.classList.toggle('sem-l2', !l2); b.classList.toggle('sem-tx', !tx); b.classList.toggle('so1', !l2 && !tx);
   b.style.setProperty('--ncol', 1 + (l2 ? 1 : 0) + (tx ? 1 : 0));
   document.querySelectorAll('.tab').forEach(t => t.style.display = (l2 || tx) ? "" : "grid");
+  // logos 3 a 5: aparece o próximo quadro só quando o anterior tem logo (ou quando ele mesmo já tem)
+  let ant = l2; for (const n of EXTRAS){ const dz = $('#drop'+n); if (dz) dz.hidden = !(ant || tem(n)); ant = tem(n); }
 }
 function stPadrao(prod){
   return { ativo:false, cores:new Set(prod.cores.map(c=>c.id)), ink:{}, aba:true, cor:"geral", corUnica:"#000000", logo2:"geral",
@@ -1103,7 +1108,7 @@ function montarProduto(chave, prod, primeiro){
         <div class="opts">
           <span>Cor da logo</span><span class="linha"><select class="cor"><option value="geral">padrão (lá em cima)</option><option value="padrao">padrão Twist</option><option value="original">cor original</option><option value="ambas">padrão Twist + colorida</option><option value="unica">uma cor só</option></select><input type="color" class="corU" value="#000000" style="display:none"></span>
           ${marm ? `<span class="so-mais">Na tampa</span><select class="mt so-mais">${OPT_EL}</select><span class="so-mais">Na aba</span><select class="ma so-mais">${OPT_EL}</select>`
-          : `<span class="so-l2">Logo 2</span><select class="l2 so-l2"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option>${prod.so1logo ? "" : `<option value="verso">atrás (frente e verso)</option>`}<option value="opcoes">versão 1 ou versão 2 (cliente escolhe)</option><option value="frente">na frente, junto</option></select>
+          : `<span class="so-l2">Logo 2</span><select class="l2 so-l2"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option>${prod.so1logo ? "" : `<option value="verso">atrás (frente e verso)</option>`}<option value="opcoes">versões (cliente escolhe uma)</option><option value="frente">na frente, junto</option></select>
              <span class="so-tx">Texto</span><select class="tx so-tx"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option><option value="frente">na frente, junto</option>${prod.so1logo ? "" : `<option value="verso">atrás</option>`}</select>`}
         </div>
         ${prod.area2_cm ? `<label><input type="checkbox" class="aba" checked> Logo na aba (${fmt(prod.area2_cm[0])} × ${fmt(prod.area2_cm[1])} cm)</label>` : ""}
@@ -1205,7 +1210,7 @@ window.TwistGerador = {
 };
 
 /* ---------- logos, preparo e identificacao ---------- */
-const raw = [null, null];
+const raw = [null, null, null, null, null, null];
 let alvo = 0, mN = 0, mRes = null;
 async function receber(file, n){
   if (!file) return;
@@ -1217,7 +1222,7 @@ async function receber(file, n){
 }
 function abrirPreparo(n){
   mN = n; const r = raw[n];
-  $('#mTit').textContent = `Preparar logo ${n+1}`;
+  $('#mTit').textContent = `Preparar logo ${n >= 3 ? n : n+1}`;
   $('#mFundo').checked = r.cfg.fundo;
   $('#mTol').value = r.cfg.tol; $('#mTolV').textContent = r.cfg.tol;
   document.querySelector(`input[name=mCorArte][value=${r.cfg.cor}]`).checked = true;
@@ -1270,20 +1275,30 @@ function aplicarLogo(n, res){
   dz.querySelector('img').src = res.canvas.toDataURL();
   dz.querySelector('.nome').textContent = res.nome;
   $('#modal').style.display = "none"; visibilidade(); agendar();
+  if (n >= 3 && $('#modo2').value !== "opcoes"){        // 3 ou mais variações: cada logo vira uma versão
+    $('#modo2').value = "opcoes"; agendar();
+    $('#status').textContent = `Logo ${n} recebida: cada logo sai como uma versão (cliente escolhe uma).`;
+  }
 }
 $('#mUsar').onclick = () => { if (mRes) aplicarLogo(mN, mRes); };
 $('#modal').addEventListener('click', e => { if (e.target.id === "modal") $('#modal').style.display = "none"; });
 $('#mSvg').onclick = () => { alvo = mN; $('#arq').value = ""; $('#arq').click(); };
 document.querySelectorAll('.prep[data-n]').forEach(b => b.onclick = e => { e.stopPropagation(); const n = +b.dataset.n; if (raw[n]) abrirPreparo(n); });
-[0,1].forEach(n => {
+[0,1,...EXTRAS].forEach(n => {
   const dz = $('#drop'+n);
   dz.onclick = e => { if (e.target.closest('.tirar')) return; alvo = n; $('#arq').value = ""; $('#arq').click(); };
   dz.ondragover = e => { e.preventDefault(); dz.classList.add('on'); };
   dz.ondragleave = () => dz.classList.remove('on');
   dz.ondrop = e => { e.preventDefault(); dz.classList.remove('on'); receber(e.dataTransfer.files[0], n); };
-  $('#ori'+n).addEventListener('input', agendar);
+  if (n < 3) $('#ori'+n).addEventListener('input', agendar);
 });
 $('#drop1 .tirar').onclick = () => { est.logos[1] = null; raw[1] = null; cacheVar.clear(); $('#drop1').classList.remove('tem'); $('#drop1 .nome').textContent = ""; document.querySelector('.prep[data-n="1"]').style.display = "none"; visibilidade(); agendar(); };
+$('#drop0 .tirar').onclick = () => { est.logos[0] = null; raw[0] = null; cacheVar.clear(); $('#drop0').classList.remove('tem'); $('#drop0 .nome').textContent = ""; document.querySelector('.prep[data-n="0"]').style.display = "none"; visibilidade(); agendar(); }
+EXTRAS.forEach(n => {
+  $(`#drop${n} .tirar`).onclick = () => { est.logos[n] = null; raw[n] = null; cacheVar.clear(); $('#drop'+n).classList.remove('tem'); $(`#drop${n} .nome`).textContent = ""; document.querySelector(`.prep[data-n="${n}"]`).style.display = "none"; visibilidade(); agendar(); };
+  $('#drop'+n).addEventListener('mouseenter', () => alvoCola = n);
+  $('#drop'+n).addEventListener('mouseleave', () => alvoCola = 0);
+});
 $('#arq').onchange = e => receber(e.target.files[0], alvo);
 
 const hoje = new Date().toLocaleDateString('pt-BR');
@@ -1366,7 +1381,7 @@ function miniatura(c){
 }
 async function montarRegistro(){
   const logos = [];
-  for (const n of [0, 1]){
+  for (const n of [0, 1, ...EXTRAS]){                   // posições 2, 3, 4 da lista = logos 3, 4, 5
     if (!est.logos[n]){ logos.push(null); continue; }
     const f = raw[n] && raw[n].file;                  // arquivo original enviado (bem menor que a logo tratada)
     logos.push({ nome: est.logos[n].nome, img: await canvasPng(est.logos[n].canvas), raw: null, orig: f instanceof Blob ? f : null });
@@ -1403,8 +1418,8 @@ async function abrirPedido(id){
 }
 async function aplicarPedido(p){
   $('#hist').style.display = "none"; $('#status').textContent = "Abrindo o pedido…";
-  for (const n of [0, 1]){
-    const dz = $('#drop'+n), L = p.logos[n];
+  for (const [i, n] of [0, 1, ...EXTRAS].entries()){
+    const dz = $('#drop'+n), L = p.logos[i];
     if (L){
       const orig = L.orig ? new File([L.orig], L.nome || "logo", { type: L.orig.type }) : null;
       let canvas;

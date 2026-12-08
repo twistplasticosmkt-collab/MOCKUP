@@ -202,7 +202,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     <div id="usoBox" hidden><label class="campo">Como usar as logos</label>
     <div class="opcs" id="uso">
       <label><input type="radio" name="uso" value="verso" checked> Logo 1 na frente e logo 2 atrás</label>
-      <label><input type="radio" name="uso" value="versoes"> Versão 1 ou versão 2 (o cliente escolhe uma)</label>
+      <label><input type="radio" name="uso" value="versoes"> Versões: cada logo é uma opção (o cliente escolhe uma) · até 5</label>
       <label><input type="radio" name="uso" value="juntas"> As duas juntas na frente</label>
     </div></div>
     <label class="campo">Linha<select id="linha"><option value="fitness">Linha Fitness</option><option value="clean">Linha Clean</option></select></label>
@@ -328,6 +328,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
     $("logos").innerHTML = st.logos.map((l, i) => `<figure>${l.pdf ? '<div class="pdf">📄</div>' : `<img alt="" src="${l.url}">`}<figcaption><b>Logo ${i + 1}</b> · ${esc(l.nome)}</figcaption><button class="x" data-i="${i}" title="Tirar esta logo">✕</button></figure>`).join("");
     drop.querySelector("b").textContent = st.logos.length ? "+ Adicionar outra logo" : "Arraste as logos aqui";
     $("usoBox").hidden = st.logos.length < 2;
+    if (st.logos.length >= 3) { const v = document.querySelector('input[name=uso][value=versoes]'); if (v) v.checked = true; }   // 3 logos = 3 variações
   }
   $("logos").addEventListener("click", e => { const b = e.target.closest(".x"); if (!b) return; st.logos.splice(+b.dataset.i, 1); mostrarLogos(); resumo(); });
 
@@ -352,7 +353,7 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
   function resumo() {
     const d = dados(), lin = (r, v) => `<dt>${r}</dt><dd>${v ? v : '<span style="color:#c8102e">falta</span>'}</dd>`;
     const prods = d.itens.length ? d.itens.map(i => `${esc(i.nome)}: ${i.todas ? `<b>todas as cores</b>${i.cores.length > 1 ? ` (${i.cores.length})` : ""}` : esc(i.cores.join(", "))}`).join("<br>") : "";
-    $("resumo").innerHTML = lin("Vendedor", d.vendedor && esc(d.vendedor)) + lin("Cliente", d.cliente && esc(d.cliente)) + lin("Garrafas e cores", prods) + lin("Padrão da arte", d.padrao && esc(d.padrao)) + lin("Impressão", d.impressao && esc(d.impressao)) + lin(st.logos.length > 1 ? `Logos (${st.logos.length})` : "Logo", st.logos.map((l, i) => `Logo ${i + 1}: ${esc(l.nome)}`).join("<br>") + (d.usoLogos ? `<br><i>${{ verso: "logo 1 na frente, logo 2 atrás", versoes: "versão 1 ou versão 2", juntas: "as duas juntas na frente" }[d.usoLogos]}</i>` : ""));
+    $("resumo").innerHTML = lin("Vendedor", d.vendedor && esc(d.vendedor)) + lin("Cliente", d.cliente && esc(d.cliente)) + lin("Garrafas e cores", prods) + lin("Padrão da arte", d.padrao && esc(d.padrao)) + lin("Impressão", d.impressao && esc(d.impressao)) + lin(st.logos.length > 1 ? `Logos (${st.logos.length})` : "Logo", st.logos.map((l, i) => `Logo ${i + 1}: ${esc(l.nome)}`).join("<br>") + (d.usoLogos ? `<br><i>${{ verso: "logo 1 na frente, logo 2 atrás", versoes: "versões (cliente escolhe uma)", juntas: "as duas juntas na frente" }[d.usoLogos]}</i>` : ""));
     $("bEnviar").textContent = st.pasta ? "Enviar solicitação" : "Libere as pastas do servidor (lá em cima) para enviar";
     const box = $("selResumo"), figs = [];
     if ($("linha").value === "fitness") for (const i of d.itens) { const PR = CAT[i.k]; if (!PR) continue;

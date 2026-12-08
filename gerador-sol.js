@@ -11,7 +11,7 @@
   const vend = Q.get("vendedor") === "1" && A.ehVend();
   const esc = A.esc, eu = (A.perfil() || {}).nome || "Marketing";
   let rec = null, dirCliente = null;
-  const USO = { verso: "logo 1 na frente, logo 2 atrás", versoes: "versão 1 ou versão 2", juntas: "as duas juntas na frente" };
+  const USO = { verso: "logo 1 na frente, logo 2 atrás", versoes: "versões (cliente escolhe uma)", juntas: "as duas juntas na frente" };
 
   const css = document.createElement("style");
   css.textContent = `
@@ -84,8 +84,8 @@
     G.status("Carregando a solicitação…");
     const cli = document.getElementById("cliente"); cli.value = rec.cliente || ""; G.autoTitulo();
     const ls = rec.logos || [];
-    for (let i = 0; i < Math.min(2, ls.length); i++) {
-      try { const f = await P.logo(rec, i); if (/^image\//.test(f.type) || /\.(png|jpe?g|webp|svg)$/i.test(f.name)) await G.receber(f, i); } catch (e) {}
+    for (let i = 0; i < Math.min(5, ls.length); i++) {          // logos 1 a 5 (da 3ª em diante são variações)
+      try { const f = await P.logo(rec, i); if (/^image\//.test(f.type) || /\.(png|jpe?g|webp|svg)$/i.test(f.name)) await G.receber(f, [0, 1, 3, 4, 5][i]); } catch (e) {}
     }
     // como usar as logos (quando o vendedor mandou mais de uma)
     const uso = { verso: "verso", versoes: "opcoes", juntas: "frente" }[rec.usoLogos];
@@ -112,7 +112,7 @@
       <ul>${its.map(i => `<li><b>${esc(i.nome)}</b>: ${esc((i.cores || []).join(", "))}</li>`).join("")}</ul>
       ${rec.obs ? `<div class="obs">📝 ${esc(rec.obs)}</div>` : ""}
       ${ultimaAlteracao()}
-      <div style="margin-top:6px">Logos: ${ls.map((l, i) => `<a href="#" data-l="${i}">${i < 2 ? `logo ${i + 1}` : esc(l.nome)}</a>`).join(" · ") || "—"}${ls.length > 2 ? ' <span style="color:#7a5">(as 2 primeiras já estão no gerador)</span>' : ""}</div>
+      <div style="margin-top:6px">Logos: ${ls.map((l, i) => `<a href="#" data-l="${i}">${i < 5 ? `logo ${i + 1}` : esc(l.nome)}</a>`).join(" · ") || "—"}${ls.length > 5 ? ' <span style="color:#7a5">(as 5 primeiras já estão no gerador)</span>' : ""}</div>
       <div style="margin-top:6px">Pasta do cliente: ${dirCliente ? `<b>${esc(P.nome())}/${esc(dirCliente.name)}</b>` : `<b style="color:#a15c00">não achei pelo nome</b> — na janela de salvar, entre na pasta do cliente (o sistema lembra nas próximas). Cliente novo: crie a pasta ali com "Nova pasta"`}</div>
       ${/clean/i.test(rec.linha || "") ? '<div class="obs">Linha Clean: faça a arte em <a href="clean.html">Linha Clean</a>.</div>' : ""}`;
     ban.querySelectorAll("[data-l]").forEach(a => a.onclick = async e => { e.preventDefault(); abrirArquivo(await P.logo(rec, +a.dataset.l)); });
