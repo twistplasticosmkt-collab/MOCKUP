@@ -88,9 +88,13 @@
   .opts{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;margin:4px 0 8px;font-size:12px;color:var(--mut)}
   body.sem-l2 .so-l2, body.sem-tx .so-tx, body.so1 .so-mais{display:none !important}
   .corL{display:flex;align-items:center;gap:6px}.corL input[type=color]{width:30px;height:26px;padding:0;border:1px solid var(--linha,#ddd);border-radius:6px}
-  .tab{display:grid;grid-template-columns:auto repeat(var(--ncol,1),1fr);gap:5px 8px;align-items:center;margin:4px 0;font-size:12px;color:var(--mut)}
+  .tab{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:center;margin:4px 0;font-size:12px;color:var(--mut)}
   .tab b{font-weight:700;color:var(--tx)}
   .tab select{font-size:12px;padding:4px}
+  .ajEl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+  .ajEl button{border:1px solid var(--ln,#d4d7de);background:#fff;border-radius:999px;padding:5px 12px;font:600 12.5px inherit;font-family:inherit;cursor:pointer;color:var(--tx)}
+  .ajEl button.on{background:var(--vm,#c8102e);border-color:var(--vm,#c8102e);color:#fff}
+  .ajEl[hidden],.ajEl button[hidden]{display:none}
   .rg{display:flex;flex-direction:column;align-items:stretch}.rg input{width:100%}.rg i{font-style:normal;font-size:11px;text-align:center}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chip .maisc{border:0;background:#eef0f3;border-radius:50%;width:18px;height:18px;line-height:18px;padding:0;font:700 12px/18px Arial;cursor:pointer;color:#555}
@@ -333,9 +337,11 @@ function nomeModo(prod){
 /* ---------- ajuste de cada elemento (0 = logo 1, 1 = logo 2, 2 = texto) ---------- */
 const NOME = ["logo 1", "logo 2", "texto", "logo 3", "logo 4", "logo 5"];   // 3, 4, 5 = logos 3 a 5 (variações): usam os ajustes da logo 2
 const EXTRAS = [3, 4, 5];
-const PADRAO_TAM = [90, 90, 70];
+const PADRAO_TAM = [90, 90, 70, 90, 90, 90];
+const ELEM = [[0, "Logo 1"], [1, "Logo 2"], [3, "Logo 3"], [4, "Logo 4"], [5, "Logo 5"], [2, "Texto"]];   // botões do ajuste de cada produto
 function cfgLogo(prod, n){
-  const k = n >= 3 ? 1 : n, a = est.prods[prod.chave].aj[k];
+  const st = est.prods[prod.chave]; ajCompleto(st);
+  const k = n >= 3 ? 1 : n, a = st.aj[n];                // cada logo tem o seu ajuste; a orientação "padrão" das logos 3 a 5 segue a da logo 2
   return { ori: a.ori !== "geral" ? a.ori : $('#ori'+k).value, tam: a.tam / 100, pos: a.pos / 100 };
 }
 function oriList(prod, n){
@@ -1073,10 +1079,19 @@ function visibilidade(){
   document.querySelectorAll('.tab').forEach(t => t.style.display = (l2 || tx) ? "" : "grid");
   // logos 3 a 5: aparece o próximo quadro só quando o anterior tem logo (ou quando ele mesmo já tem)
   let ant = l2; for (const n of EXTRAS){ const dz = $('#drop'+n); if (dz) dz.hidden = !(ant || tem(n)); ant = tem(n); }
+  // botões do ajuste: só os elementos que existem (logo 1 sempre)
+  document.querySelectorAll('.prod').forEach(d => {
+    let vis = 0;
+    d.querySelectorAll('.ajEl button').forEach(b => { const n = +b.dataset.el, ok = n === 0 || tem(n); b.hidden = !ok; if (ok) vis++; });
+    const box = d.querySelector('.ajEl'); if (box) box.hidden = vis < 2;
+    if (d._el && !tem(d._el)){ d._el = 0; d._ajMostrar && d._ajMostrar(); }
+  });
 }
+/* pedidos antigos têm ajuste só para logo 1, logo 2 e texto */
+function ajCompleto(st){ while (st.aj.length < 6) st.aj.push({ ori: "geral", tam: PADRAO_TAM[st.aj.length], pos: 50 }); }
 function stPadrao(prod){
   return { ativo:false, cores:new Set(prod.cores.map(c=>c.id)), ink:{}, aba:true, cor:"geral", corUnica:"#000000", logo2:"geral",
-    texto:"geral", aj:[0,1,2].map(n => ({ori:"geral", tam:PADRAO_TAM[n], pos:50})), marm:{tampa:0, aba:0}, extra:[] };
+    texto:"geral", aj:[0,1,2,3,4,5].map(n => ({ori:"geral", tam:PADRAO_TAM[n], pos:50})), marm:{tampa:0, aba:0}, extra:[] };
 }
 const rotulo = (k, v) => k === "tam" ? v + "%" : v === 50 ? "centro" : v < 50 ? "↑ " + v : "↓ " + v;
 /* poe na tela o estado de um produto (usado ao abrir um pedido salvo) */
@@ -1088,10 +1103,7 @@ function sincronizarProduto(chave){
   const v = (sel, val) => { const el = d.querySelector(sel); if (el) el.value = String(val); };
   v('.l2', st.logo2); v('.tx', st.texto); v('.mt', st.marm.tampa); v('.ma', st.marm.aba);
   const aba = d.querySelector('.aba'); if (aba) aba.checked = st.aba;
-  d.querySelectorAll('.tab [data-k]').forEach(el => {
-    const a = st.aj[+el.dataset.n], k = el.dataset.k;
-    if (k === "ori") el.value = a.ori; else { el.value = a[k]; el.nextElementSibling.textContent = rotulo(k, a[k]); }
-  });
+  d._ajMostrar && d._ajMostrar();
   d.querySelectorAll('.lista .chip').forEach(ch => { ch.classList.toggle('off', !st.cores.has(+ch.dataset.id)); ch._pintar && ch._pintar(); });
   if (!st.extra) st.extra = []; d._extras && d._extras();
 }
@@ -1112,10 +1124,11 @@ function montarProduto(chave, prod, primeiro){
              <span class="so-tx">Texto</span><select class="tx so-tx"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option><option value="frente">na frente, junto</option>${prod.so1logo ? "" : `<option value="verso">atrás</option>`}</select>`}
         </div>
         ${prod.area2_cm ? `<label><input type="checkbox" class="aba" checked> Logo na aba (${fmt(prod.area2_cm[0])} × ${fmt(prod.area2_cm[1])} cm)</label>` : ""}
-        <div class="tab"><span></span><b>Logo 1</b><b class="so-l2">Logo 2</b><b class="so-tx">Texto</b>
-          <span>Orientação</span>${[0,1,2].map(n => `<select class="${CLS[n]}" data-n="${n}" data-k="ori">${OPT_ORI}</select>`).join("")}
-          <span>Tamanho</span>${[0,1,2].map(n => `<span class="rg ${CLS[n]}"><input type="range" min="20" max="100" value="${PADRAO_TAM[n]}" data-n="${n}" data-k="tam"><i>${PADRAO_TAM[n]}%</i></span>`).join("")}
-          <span>Altura</span>${[0,1,2].map(n => `<span class="rg ${CLS[n]}"><input type="range" min="0" max="100" value="50" data-n="${n}" data-k="pos"><i>centro</i></span>`).join("")}
+        <div class="ajEl" role="tablist" aria-label="Qual elemento ajustar">${ELEM.map(([n, r]) => `<button type="button" role="tab" data-el="${n}"${n === 0 ? ' class="on" aria-selected="true"' : ' aria-selected="false"'}>${r}</button>`).join("")}</div>
+        <div class="tab">
+          <span>Orientação</span><select data-k="ori">${OPT_ORI}</select>
+          <span>Tamanho</span><span class="rg"><input type="range" min="20" max="100" value="90" data-k="tam"><i>90%</i></span>
+          <span>Altura</span><span class="rg"><input type="range" min="0" max="100" value="50" data-k="pos"><i>centro</i></span>
         </div>
         <div class="mut" style="margin:2px 0 6px">Tamanho = quanto da área ocupa. Altura da logo: 0 = topo da área, 100 = parte mais baixa. Altura do texto: 50 = espaço normal, menos = mais colado na logo, mais = desce até o fim da área.</div>
         <div class="medidas" id="med_${chave}"></div>
@@ -1172,12 +1185,21 @@ function montarProduto(chave, prod, primeiro){
     d.querySelector('.ma')?.addEventListener('change', e => { st.marm.aba = +e.target.value; agendar(); });
     d.querySelector('.tx')?.addEventListener('change', e => { st.texto = e.target.value; agendar(); });
     d.querySelector('.aba')?.addEventListener('change', e => { st.aba = e.target.checked; agendar(); });
+    // ajuste: escolhe o elemento (Logo 1, Logo 2… Texto) e mexe só nele
+    d._el = 0;
+    d._ajMostrar = () => {
+      ajCompleto(st); const a = st.aj[d._el];
+      d.querySelectorAll('.tab [data-k]').forEach(el => { const k = el.dataset.k; if (k === "ori") el.value = a.ori; else { el.value = a[k]; el.nextElementSibling.textContent = rotulo(k, a[k]); } });
+      d.querySelectorAll('.ajEl button').forEach(b => { const on = +b.dataset.el === d._el; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    };
+    d.querySelectorAll('.ajEl button').forEach(b => b.addEventListener('click', () => { d._el = +b.dataset.el; d._ajMostrar(); }));
     d.querySelectorAll('.tab [data-k]').forEach(el => el.addEventListener('input', () => {
-      const a = st.aj[+el.dataset.n], k = el.dataset.k;
+      ajCompleto(st); const a = st.aj[d._el], k = el.dataset.k;
       if (k === "ori") a.ori = el.value;
       else { a[k] = +el.value; el.nextElementSibling.textContent = rotulo(k, a[k]); }
       agendar();
     }));
+    d._ajMostrar();
     d.querySelectorAll('.mini').forEach(b => b.addEventListener('click', () => {
       st.cores.clear(); if (b.dataset.a === "todas") prod.cores.forEach(c => st.cores.add(c.id)); else { st.extra.length = 0; desenharExtras(); }
       d.querySelectorAll('.lista .chip').forEach(ch => ch.classList.toggle('off', !st.cores.has(+ch.dataset.id))); agendar();
