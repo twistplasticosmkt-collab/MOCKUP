@@ -95,6 +95,13 @@
   .ajEl button{border:1px solid var(--ln,#d4d7de);background:#fff;border-radius:999px;padding:5px 12px;font:600 12.5px inherit;font-family:inherit;cursor:pointer;color:var(--tx)}
   .ajEl button.on{background:var(--vm,#c8102e);border-color:var(--vm,#c8102e);color:#fff}
   .ajEl[hidden],.ajEl button[hidden]{display:none}
+  .corLogo{margin:6px 0 2px;padding:8px;border:1px dashed var(--vm,#c8102e);border-radius:10px;background:#fff8f9}
+  .corLogo[hidden]{display:none}
+  .clTit{font-size:12px;font-weight:700;color:var(--tx);margin-bottom:6px}.clTit .mut{font-weight:400}
+  .clOps{display:flex;flex-wrap:wrap;gap:5px}
+  .clOps button{border:1px solid #d4d7de;background:#fff;border-radius:999px;padding:3px 9px;font:12px inherit;font-family:inherit;cursor:pointer;color:var(--tx);display:inline-flex;align-items:center;gap:5px}
+  .clOps button i{width:11px;height:11px;border-radius:50%;border:1px solid #0002;display:inline-block}
+  .clOps button.on{border-color:var(--vm,#c8102e);background:var(--vm,#c8102e);color:#fff}
   .rg{display:flex;flex-direction:column;align-items:stretch}.rg input{width:100%}.rg i{font-style:normal;font-size:11px;text-align:center}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chip .maisc{border:0;background:#eef0f3;border-radius:50%;width:18px;height:18px;line-height:18px;padding:0;font:700 12px/18px Arial;cursor:pointer;color:#555}
@@ -850,7 +857,11 @@ function plano(){
   for (const chave of Object.keys(CAT)){
     const st = est.prods[chave]; if (!st.ativo) continue;
     const prod = CAT[chave];
-    if (!prod.paginas.some(p => p.itens.some(i => st.cores.has(i))) && !(st.extra || []).length) continue;
+    // modo Versões: cada logo pode ter as suas cores de garrafa (ex.: logo 1 na preta, logo 2 na azul)
+    const porLogo = modoDe(prod, 1) === "opcoes" && st.coresLogo && Object.keys(st.coresLogo).length;
+    const coresV = fc => { if (!porLogo) return st.cores; const c = st.coresLogo[fc.slots[0] && fc.slots[0].n]; return c && c.length ? new Set(c) : st.cores; };
+    const todasCores = porLogo ? new Set([...st.cores, ...Object.values(st.coresLogo).flat()]) : st.cores;
+    if (!prod.paginas.some(p => p.itens.some(i => todasCores.has(i))) && !(st.extra || []).length) continue;
     const ambas = modoCor(prod)[0] === "ambas";
     const versoes = ambas ? [{ ...prod, modoForcado: "padrao" }, { ...prod, modoForcado: "original" }] : [prod];
     const fs = faces(prod), fFr = fs.filter(f => f.tag === "FRENTE"), fVs = fs.filter(f => f.tag === "VERSO");
@@ -871,11 +882,12 @@ function plano(){
       continue;
     }
     for (const fc of fs){
+      const cs = coresV(fc);
       for (const pv of versoes){
         const info = [tit, prod.nome, fc.desc, nomeModo(pv)].join(" · ");
         const extra = ambas ? (pv.modoForcado === "padrao" ? " · cor Twist" : " · colorida") : "";
         for (const pagina of prod.paginas){
-          const ids = []; for (const i of pagina.itens){ if (st.cores.has(i)) ids.push(i); for (const e of st.extra || []) if (e.id === i) ids.push({ id: i, ink: e.ink }); }
+          const ids = []; for (const i of pagina.itens){ if (cs.has(i)) ids.push(i); for (const e of st.extra || []) if (e.id === i && cs === st.cores) ids.push({ id: i, ink: e.ink }); }
           if (!ids.length) continue;
           out.push({ titulo: `${prod.nome} · ${pagina.titulo} · ${fc.desc}${extra}`, fazer: (S, R) => paginaCores(S, pv, pagina, ids, fc, info, R) });
         }
@@ -888,7 +900,7 @@ function plano(){
 
 /* ---------- previa ---------- */
 let geracao = 0, timer = null, avisoPdf = '';
-function agendar(){ clearTimeout(timer); timer = setTimeout(() => previa().catch(e => $('#status').textContent = "Erro: " + e.message), 250); }
+function agendar(){ document.querySelectorAll('.prod.sel').forEach(d => d._ajMostrar && d._ajMostrar()); clearTimeout(timer); timer = setTimeout(() => previa().catch(e => $('#status').textContent = "Erro: " + e.message), 250); }
 function resumoMedidas(){
   for (const chave of Object.keys(CAT)){
     const el = document.querySelector(`#med_${chave}`), prod = CAT[chave];
@@ -1091,7 +1103,7 @@ function visibilidade(){
 function ajCompleto(st){ while (st.aj.length < 6) st.aj.push({ ori: "geral", tam: PADRAO_TAM[st.aj.length], pos: 50 }); }
 function stPadrao(prod){
   return { ativo:false, cores:new Set(prod.cores.map(c=>c.id)), ink:{}, aba:true, cor:"geral", corUnica:"#000000", logo2:"geral",
-    texto:"geral", aj:[0,1,2,3,4,5].map(n => ({ori:"geral", tam:PADRAO_TAM[n], pos:50})), marm:{tampa:0, aba:0}, extra:[] };
+    texto:"geral", coresLogo:{}, aj:[0,1,2,3,4,5].map(n => ({ori:"geral", tam:PADRAO_TAM[n], pos:50})), marm:{tampa:0, aba:0}, extra:[] };
 }
 const rotulo = (k, v) => k === "tam" ? v + "%" : v === 50 ? "centro" : v < 50 ? "↑ " + v : "↓ " + v;
 /* poe na tela o estado de um produto (usado ao abrir um pedido salvo) */
@@ -1130,6 +1142,8 @@ function montarProduto(chave, prod, primeiro){
           <span>Tamanho</span><span class="rg"><input type="range" min="20" max="100" value="90" data-k="tam"><i>90%</i></span>
           <span>Altura</span><span class="rg"><input type="range" min="0" max="100" value="50" data-k="pos"><i>centro</i></span>
         </div>
+        <div class="corLogo" hidden><div class="clTit">Garrafas desta logo <span class="mut">(cada versão pode sair numa cor de garrafa)</span></div>
+          <div class="clOps"><button type="button" class="clTodas on">mesmas cores marcadas abaixo</button>${prod.cores.map(c => `<button type="button" class="clCor" data-id="${c.id}"><i style="background:${c.tipo === 'cristal' ? c.cap : c.corpo}"></i>${c.n}</button>`).join("")}</div></div>
         <div class="mut" style="margin:2px 0 6px">Tamanho = quanto da área ocupa. Altura da logo: 0 = topo da área, 100 = parte mais baixa. Altura do texto: 50 = espaço normal, menos = mais colado na logo, mais = desce até o fim da área.</div>
         <div class="medidas" id="med_${chave}"></div>
         <div><button class="mini" data-a="todas">todas as cores</button><button class="mini" data-a="nenhuma">nenhuma</button></div>
@@ -1191,7 +1205,23 @@ function montarProduto(chave, prod, primeiro){
       ajCompleto(st); const a = st.aj[d._el];
       d.querySelectorAll('.tab [data-k]').forEach(el => { const k = el.dataset.k; if (k === "ori") el.value = a.ori; else { el.value = a[k]; el.nextElementSibling.textContent = rotulo(k, a[k]); } });
       d.querySelectorAll('.ajEl button').forEach(b => { const on = +b.dataset.el === d._el; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+      // cor de garrafa por logo: só no modo "Versões" (cada logo é uma opção para o cliente)
+      const cl = d.querySelector('.corLogo'), versoes = modoDe(prod, 1) === "opcoes" && d._el !== 2;
+      cl.hidden = !versoes;
+      if (versoes){
+        st.coresLogo = st.coresLogo || {}; const sel = st.coresLogo[d._el] || [];
+        cl.querySelector('.clTit').firstChild.textContent = `Garrafas da ${NOME[d._el]} `;
+        cl.querySelector('.clTodas').classList.toggle('on', !sel.length);
+        cl.querySelectorAll('.clCor').forEach(b => b.classList.toggle('on', sel.includes(+b.dataset.id)));
+      }
     };
+    d.querySelector('.clTodas').addEventListener('click', () => { st.coresLogo = st.coresLogo || {}; delete st.coresLogo[d._el]; d._ajMostrar(); agendar(); });
+    d.querySelectorAll('.clCor').forEach(b => b.addEventListener('click', () => {
+      st.coresLogo = st.coresLogo || {}; const id = +b.dataset.id, a = st.coresLogo[d._el] || [];
+      const nv = a.includes(id) ? a.filter(x => x !== id) : a.concat(id);
+      if (nv.length) st.coresLogo[d._el] = nv; else delete st.coresLogo[d._el];
+      d._ajMostrar(); agendar();
+    }));
     d.querySelectorAll('.ajEl button').forEach(b => b.addEventListener('click', () => { d._el = +b.dataset.el; d._ajMostrar(); }));
     d.querySelectorAll('.tab [data-k]').forEach(el => el.addEventListener('input', () => {
       ajCompleto(st); const a = st.aj[d._el], k = el.dataset.k;
