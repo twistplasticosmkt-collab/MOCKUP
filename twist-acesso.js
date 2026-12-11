@@ -71,6 +71,52 @@
       return r.name === SIS ? r : r.getDirectoryHandle(SIS, { create: criar });
     },
     async dirSol() { return (await this.sistema()).getDirectoryHandle("solicitacoes", { create: true }); },
+    /* _Sistema Twist que ficou dentro de Clientes (versão antiga, ou computador que escolheu a pasta errada) */
+    async antiga() {
+      const r = await this.raiz(); if (!r) return null;
+      let a; try { a = await r.getDirectoryHandle(SIS); } catch (e) { return null; }
+      const atual = await this.sistema(); if (await a.isSameEntry(atual)) return null;
+      let sol; try { sol = await a.getDirectoryHandle("solicitacoes"); } catch (e) { sol = null; }
+      const feitas = new Set((await this.lerJson(a, "_trazidas.json", { itens: [] })).itens);   // o que já foi trazido antes
+      let n = 0; if (sol) for await (const k of sol.keys()) if (/^SOL-\d+\.json$/i.test(k) && !feitas.has("sol/" + k)) n++;
+      let lay = 0; try { for await (const [m, h] of (await a.getDirectoryHandle("layouts")).entries()) if (h.kind === "directory") for await (const k of h.keys()) if (!feitas.has(`lay/${m}/${k}`)) lay++; } catch (e) {}
+      return n || lay ? { dir: a, sol, n, lay } : null;
+    },
+    /* traz tudo da pasta antiga para a pasta do sistema (sem apagar nada lá) */
+    async migrarAntiga() {
+      const ant = await this.antiga(); if (!ant) return { sol: 0, lay: 0 };
+      const copiar = async (de, para) => { for await (const [n, h] of de.entries()) { if (h.kind === "file") { try { await para.getFileHandle(n); } catch (e) { await this.gravar(para, n, await h.getFile()); } } else await copiar(h, await para.getDirectoryHandle(n, { create: true })); } };
+      const destSol = await this.dirSol(); let qSol = 0;
+      const marca = await this.lerJson(ant.dir, "_trazidas.json", { itens: [] }), feitas = new Set(marca.itens);
+      if (ant.sol) {
+        for await (const [n, h] of ant.sol.entries()) {
+          if (h.kind !== "file" || !/^SOL-\d+\.json$/i.test(n) || feitas.has("sol/" + n)) continue;
+          feitas.add("sol/" + n);
+          const rec = JSON.parse(await (await h.getFile()).text());
+          const ja = await this.lerJson(destSol, n, null);
+          if (ja && ja.data === rec.data && ja.cliente === rec.cliente) continue;      // já trazida antes
+          if (ja) {                                                                    // número já usado aqui: ganha um número novo
+            let max = 0; for await (const k of destSol.keys()) { const m = /^SOL-(\d+)\.json$/i.exec(k); if (m) max = Math.max(max, +m[1]); }
+            this.historico(rec, "Sistema", `Trazida da pasta antiga (era ${rec.numero})`);
+            rec.numero = "SOL-" + String(max + 1).padStart(4, "0");
+          }
+          await this.gravarJson(destSol, rec.numero + ".json", rec); qSol++;
+        }
+        for (const sub of ["logos", "anexos"]) { try { await copiar(await ant.sol.getDirectoryHandle(sub), await destSol.getDirectoryHandle(sub, { create: true })); } catch (e) {} }
+      }
+      try {
+        const dl = await ant.dir.getDirectoryHandle("layouts");
+        await copiar(dl, await (await this.sistema()).getDirectoryHandle("layouts", { create: true }));
+        for await (const [m, h] of dl.entries()) if (h.kind === "directory") for await (const k of h.keys()) feitas.add(`lay/${m}/${k}`);
+      } catch (e) {}
+      await this.gravarJson(ant.dir, "_trazidas.json", { itens: [...feitas] });
+      try {                                                                            // junta a lista de vendedores e as pastas lembradas
+        const c0 = await this.lerJson(ant.dir, "config.json", null);
+        if (c0) { const c = await this.config(); c.vendedores = [...new Set([...(c.vendedores || []), ...(c0.vendedores || [])])]; c.clientes = Object.assign({}, c0.clientes || {}, c.clientes || {}); await this.salvarConfig(c); }
+      } catch (e) {}
+      cacheSol.clear(); cacheLay.clear();
+      return { sol: qSol, lay: ant.lay };
+    },
     async lerJson(dir, nome, padrao) { try { return JSON.parse(await (await (await dir.getFileHandle(nome)).getFile()).text()); } catch (e) { return padrao; } },
     async gravar(dir, nome, dados) { const fh = await dir.getFileHandle(nome, { create: true }), w = await fh.createWritable(); await w.write(dados); await w.close(); return fh; },
     async gravarJson(dir, nome, obj) { return this.gravar(dir, nome, JSON.stringify(obj, null, 1)); },
