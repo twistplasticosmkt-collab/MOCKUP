@@ -93,7 +93,7 @@
     if (o.modo === "uma") {
       const base = o.fotos[0], m = mascara(base);
       itens = o.cores.map(cr => ({ nome: cr.nome, c: pintar(base, m, cr.hex), m }));
-    } else itens = o.fotos.map((c, i) => ({ nome: o.nomes[i], c, m: mascara(c) }));
+    } else itens = o.fotos.map((c, i) => ({ nome: o.nomes[i], c, m: (o.mascaras && o.mascaras[i]) || mascara(c) }));
     const r0 = itens[0].m.bb, rel = { x: (o.area.x - r0.x) / r0.w, y: (o.area.y - r0.y) / r0.h, w: o.area.w / r0.w, h: o.area.h / r0.h };
     for (const it of itens) {
       const bb = it.m.bb, mg = Math.round(Math.max(bb.w, bb.h) * 0.015);
@@ -135,6 +135,8 @@
     if (o.temporario) prod.temporario = true;
     return { prod, imagens: out };
   }
+
+  window.TwistProdutoNovo = { montar, mascara };       // usado pelo shakeira-unica.js (pedido único da shakeira)
 
   /* ---------- tela ---------- */
   const css = `

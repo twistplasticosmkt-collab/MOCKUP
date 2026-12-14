@@ -1283,7 +1283,7 @@ window.TwistGerador = {
     const st = est.prods[prod.chave] = stPadrao(prod);
     const d = montarProduto(prod.chave, prod, true); est.prods[prod.chave] = est.prods[prod.chave] || st;
     est.prods[prod.chave].ativo = true; d.querySelector('.ativo').checked = true; d.classList.add('sel');
-    d.scrollIntoView({ block: "nearest" }); agendar(); return d;
+    d.scrollIntoView({ block: "nearest" }); visibilidade(); agendar(); return d;
   },
   remover(chave){
     delete CAT[chave]; delete est.prods[chave]; delete pacotes[chave];
@@ -1928,6 +1928,7 @@ document.querySelectorAll('.drop .acoes button').forEach(b => b.addEventListener
 </script>
 <script src="logoai-motor.js"></script>
 <script src="produto-novo.js"></script>
+<script src="shakeira-unica.js"></script>
 <script src="twist-acesso.js"></script>
 <script src="gerador-sol.js"></script>
 <script src="tutorial.js"></script>
