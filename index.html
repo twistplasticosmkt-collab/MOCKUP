@@ -92,6 +92,10 @@
   .tab{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:center;margin:4px 0;font-size:12px;color:var(--mut)}
   .tab b{font-weight:700;color:var(--tx)}
   .tab select{font-size:12px;padding:4px}
+  .usaLogos{display:flex;flex-wrap:wrap;gap:5px}
+  .usaLogos button{border:1px solid #d4d7de;background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-family:inherit;cursor:pointer;color:var(--mut,#777);text-decoration:line-through}
+  .usaLogos button.on{border-color:var(--vm,#c8102e);background:#fff3f5;color:var(--vm,#c8102e);font-weight:700;text-decoration:none}
+  .usaLogos button[hidden]{display:none}
   .ajEl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
   .ajEl button{border:1px solid var(--ln,#d4d7de);background:#fff;border-radius:999px;padding:5px 12px;font:600 12.5px inherit;font-family:inherit;cursor:pointer;color:var(--tx)}
   .ajEl button.on{background:var(--vm,#c8102e);border-color:var(--vm,#c8102e);color:#fff}
@@ -367,11 +371,17 @@ function combos(prod, ns){
 }
 const descr = slots => slots.map(s => `${NOME[s.n]} ${s.nm}`).join(" + ");
 function tem(n){ return !!est.logos[n]; }
+/* logos que vão nesta garrafa: as que existem menos as que foram desmarcadas no produto */
+function logosUsadas(prod){
+  const fora = est.prods[prod.chave].fora || [];
+  const L = [0, 1, ...EXTRAS].filter(n => tem(n) && !fora.includes(n));
+  return L.length ? L : [0];
+}
 function modoDe(prod, qual){
   const st = est.prods[prod.chave];
   if (qual === 1){
-    if (!tem(1)) return "nao";
-    const v = st.logo2 !== "geral" ? st.logo2 : prod.so1logo ? "opcoes" : $('#modo2').value;
+    if (logosUsadas(prod).length < 2) return "nao";
+    const v = st.logo2 !== "geral" && st.logo2 !== "nao" ? st.logo2 : prod.so1logo ? "opcoes" : $('#modo2').value;
     return prod.so1logo && v === "verso" ? "opcoes" : v;
   }
   if (!tem(2)) return "nao";
@@ -390,15 +400,15 @@ function faces(prod){
   }
   const m2 = modoDe(prod, 1), mt = modoDe(prod, 2);
   const textoFrente = mt === "frente" ? [2] : [];
+  const L = logosUsadas(prod);                        // só as logos marcadas nesta garrafa
   if (m2 === "opcoes"){
-    [0, 1, ...EXTRAS.filter(tem)].forEach((base, i) => { for (const sl of combos(prod, [base, ...textoFrente]))
+    L.forEach((base, i) => { for (const sl of combos(prod, [base, ...textoFrente]))
       out.push({ slots: sl, tag: `VERSÃO ${i + 1}`, desc: `versão ${i + 1} · ${descr(sl)}` }); });
     return out;
   }
-  // logos 3 a 5 vão junto com a logo 2: "na frente, junto" = todas na frente; "atrás" = logo 1 na frente e as outras no verso
-  const extras = EXTRAS.filter(tem);
-  const frente = [0, ...(m2 === "frente" ? [1, ...extras] : []), ...textoFrente];
-  const verso = [...(m2 === "verso" ? [1, ...extras] : []), ...(mt === "verso" ? [2] : [])];
+  // "na frente, junto" = todas as logos marcadas na frente; "atrás" = a primeira na frente e as outras no verso
+  const frente = [...(m2 === "frente" ? L : [L[0]]), ...textoFrente];
+  const verso = [...(m2 === "verso" ? L.slice(1) : []), ...(mt === "verso" ? [2] : [])];
   const tags = verso.length ? ["FRENTE", "VERSO"] : ["", ""];
   for (const sl of combos(prod, frente)) out.push({ slots: sl, tag: tags[0], desc: (verso.length ? "frente · " : "") + descr(sl) });
   if (verso.length) for (const sl of combos(prod, verso)) out.push({ slots: sl, tag: tags[1], desc: "verso · " + descr(sl) });
@@ -1098,6 +1108,7 @@ function visibilidade(){
   // logos 3 a 5: aparece o próximo quadro só quando o anterior tem logo (ou quando ele mesmo já tem)
   document.querySelectorAll('[data-so]').forEach(el => el.hidden = !tem(+el.dataset.so));   // cor das logos 3 a 5: só aparece com a logo
   let ant = l2; for (const n of EXTRAS){ const dz = $('#drop'+n); if (dz) dz.hidden = !(ant || tem(n)); ant = tem(n); }
+  document.querySelectorAll('.usaLogos button').forEach(b => b.hidden = !tem(+b.dataset.u));
   // botões do ajuste: só os elementos que existem (logo 1 sempre)
   document.querySelectorAll('.prod').forEach(d => {
     let vis = 0;
@@ -1120,7 +1131,9 @@ function sincronizarProduto(chave){
   d.querySelector('.cor').value = st.cor;
   const corU = d.querySelector('.corU'); corU.value = st.corUnica; corU.style.display = st.cor === "unica" ? "" : "none";
   const v = (sel, val) => { const el = d.querySelector(sel); if (el) el.value = String(val); };
-  v('.l2', st.logo2); v('.tx', st.texto); v('.mt', st.marm.tampa); v('.ma', st.marm.aba);
+  if (st.logo2 === "nao"){ st.fora = [1, 3, 4, 5]; st.logo2 = "geral"; }   // pedidos antigos: "não usar" a logo 2
+  v('.l2', st.logo2); v('.tx', st.texto);
+  d.querySelectorAll('.usaLogos button').forEach(b => { const on = !(st.fora || []).includes(+b.dataset.u); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); v('.mt', st.marm.tampa); v('.ma', st.marm.aba);
   const aba = d.querySelector('.aba'); if (aba) aba.checked = st.aba;
   d._ajMostrar && d._ajMostrar();
   d.querySelectorAll('.lista .chip').forEach(ch => { ch.classList.toggle('off', !st.cores.has(+ch.dataset.id)); ch._pintar && ch._pintar(); });
@@ -1139,7 +1152,8 @@ function montarProduto(chave, prod, primeiro){
         <div class="opts">
           <span>Cor da logo</span><span class="linha"><select class="cor"><option value="geral">padrão (lá em cima)</option><option value="padrao">padrão Twist</option><option value="original">cor original</option><option value="ambas">padrão Twist + colorida</option><option value="unica">uma cor só</option></select><input type="color" class="corU" value="#000000" style="display:none"></span>
           ${marm ? `<span class="so-mais">Na tampa</span><select class="mt so-mais">${OPT_EL}</select><span class="so-mais">Na aba</span><select class="ma so-mais">${OPT_EL}</select>`
-          : `<span class="so-l2">Logo 2</span><select class="l2 so-l2"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option>${prod.so1logo ? "" : `<option value="verso">atrás (frente e verso)</option>`}<option value="opcoes">versões (cliente escolhe uma)</option><option value="frente">na frente, junto</option></select>
+          : `<span class="so-l2">Logos</span><span class="usaLogos so-l2">${[0, 1, 3, 4, 5].map(n => `<button type="button" data-u="${n}" class="on" aria-pressed="true">Logo ${n >= 3 ? n : n + 1}</button>`).join("")}</span>
+             <span class="so-l2">Posição</span><select class="l2 so-l2"><option value="geral">padrão (lá em cima)</option>${prod.so1logo ? "" : `<option value="verso">atrás (frente e verso)</option>`}<option value="opcoes">versões (cliente escolhe uma)</option><option value="frente">na frente, junto</option></select>
              <span class="so-tx">Texto</span><select class="tx so-tx"><option value="geral">padrão (lá em cima)</option><option value="nao">não usar</option><option value="frente">na frente, junto</option>${prod.so1logo ? "" : `<option value="verso">atrás</option>`}</select>`}
         </div>
         ${prod.area2_cm ? `<label><input type="checkbox" class="aba" checked> Logo na aba (${fmt(prod.area2_cm[0])} × ${fmt(prod.area2_cm[1])} cm)</label>` : ""}
@@ -1202,6 +1216,15 @@ function montarProduto(chave, prod, primeiro){
     d.querySelector('.cor').addEventListener('change', e => { st.cor = e.target.value; corU.style.display = st.cor === "unica" ? "" : "none"; agendar(); });
     corU.addEventListener('input', () => { st.corUnica = corU.value; agendar(); });
     d.querySelector('.l2')?.addEventListener('change', e => { st.logo2 = e.target.value; agendar(); });
+    // escolher quais logos vão nesta garrafa (o cliente pode querer só uma delas)
+    d.querySelector('.usaLogos')?.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const n = +b.dataset.u, fora = new Set(st.fora || []);
+      if (fora.has(n)) fora.delete(n); else fora.add(n);
+      const sobra = [0, 1, ...EXTRAS].filter(x => tem(x) && !fora.has(x));
+      if (!sobra.length){ $('#status').textContent = "Deixe pelo menos uma logo nesta garrafa."; return; }
+      st.fora = [...fora]; sincronizarProduto(chave); visibilidade(); agendar();
+    });
     d.querySelector('.mt')?.addEventListener('change', e => { st.marm.tampa = +e.target.value; agendar(); });
     d.querySelector('.ma')?.addEventListener('change', e => { st.marm.aba = +e.target.value; agendar(); });
     d.querySelector('.tx')?.addEventListener('change', e => { st.texto = e.target.value; agendar(); });
