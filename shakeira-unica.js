@@ -18,7 +18,14 @@
   let LAY = null;
   async function camadas() {
     if (LAY) return LAY;
-    const j = await (await fetch("imagens/shakeira600_camadas.json")).json(), L = {};
+    // camadas: imagens/shakeira600_camadas.json; se o arquivo não estiver lá, tira direto da página do Produto 360° (shakeira.html)
+    let j = null;
+    for (const u of ["imagens/shakeira600_camadas.json", "shakeira600_camadas.json"]) { try { const r = await fetch(u); if (r.ok) { j = await r.json(); break; } } catch (e) {} }
+    if (!j) {
+      const h = await (await fetch("shakeira.html")).text(); j = {};
+      for (const k of ["cup", "lid", "cap", "shadow"]) { const m = new RegExp(`id="L_${k}">([^<]+)<`).exec(h); if (!m) throw new Error("não achei as camadas da shakeira"); j[k] = m[1].trim(); }
+    }
+    const L = {};
     for (const k of ["cup", "lid", "cap", "shadow"]) {
       const i = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error("não abriu a camada " + k)); im.src = j[k]; });
       const c = novo(), g = c.getContext("2d"); g.drawImage(i, 0, 0);
@@ -140,7 +147,9 @@
       // a tinta da logo segue a cor do copo (escuro: logo branca; claro: logo preta)
       r.prod.cores.forEach((c, i) => { const [R, Gc, B] = hex2(combos[i].cup); c.ink = 0.299 * R + 0.587 * Gc + 0.114 * B > 150 ? "#141414" : "#ffffff"; c.corpo = combos[i].cup; c.cap = combos[i].cap; });
       G.adicionar(r.prod, r.imagens);
-      msg(`Pronto! ${combos.length} combinaç${combos.length > 1 ? "ões entraram" : "ão entrou"} no layout como "Shakeira 600 ml · pedido único".`);
+      // pedido único substitui as cores normais da Nova Shakeira 600 neste layout
+      const ori = G.est.prods.shakeira600n; if (ori && ori.ativo) { ori.ativo = false; G.sincronizarProduto("shakeira600n"); G.agendar(); }
+      msg(`Pronto! ${combos.length} combinaç${combos.length > 1 ? "ões entraram" : "ão entrou"} no layout como "Shakeira 600 ml · pedido único" (a Nova Shakeira com as cores normais saiu do layout).`);
       setTimeout(() => { v.hidden = true; }, 1300);
     } catch (e) { msg("Não consegui montar: " + e.message, true); }
     b.disabled = !combos.length;
