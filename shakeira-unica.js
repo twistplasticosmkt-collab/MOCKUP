@@ -55,7 +55,7 @@
   /* ---------- tela ---------- */
   const css = document.createElement("style");
   css.textContent = `
-  .shkU{width:100%;margin:6px 0 2px;min-height:36px;border:1.5px dashed #c8102e;color:#c8102e;background:#fff;border-radius:10px;font-weight:700;cursor:pointer;font-size:13px}
+  .shkU{width:100%;margin:0 0 10px;min-height:36px;border:1.5px dashed #c8102e;color:#c8102e;background:#fff;border-radius:10px;font-weight:700;cursor:pointer;font-size:13px}
   .shkV[hidden]{display:none!important}
   .shkV{position:fixed;inset:0;background:#0007;z-index:900;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
   .shkM{background:#fff;color:#14171c;border-radius:16px;width:min(900px,100%);padding:20px 22px;box-shadow:0 20px 60px #0004;font:14px/1.45 Archivo,"Segoe UI",Arial,sans-serif;display:grid;grid-template-columns:260px 1fr;gap:20px}
@@ -82,8 +82,8 @@
 
   const card = document.querySelector('.prod[data-chave="shakeira600n"]'); if (!card) return;
   const bt = document.createElement("button"); bt.type = "button"; bt.className = "shkU";
-  bt.textContent = "🎨 Montar cor do copo, tampa e sobretampa (pedido único)";
-  card.querySelector("label").insertAdjacentElement("afterend", bt);
+  bt.textContent = "🎨 Shakeira 600 personalizada: montar cor do copo, tampa e sobretampa (pedido único)";
+  card.insertAdjacentElement("afterend", bt);          // fora do card: continua visível mesmo com a Nova Shakeira desmarcada
 
   const v = document.createElement("div"); v.className = "shkV"; v.hidden = true;
   v.innerHTML = `<div class="shkM" role="dialog" aria-modal="true" aria-labelledby="shkTit">
