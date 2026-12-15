@@ -1477,7 +1477,8 @@ async function montarRegistro(){
   const agora = Date.now();
   if (!pedidoAtual){ pedidoAtual = agora + "-" + Math.random().toString(36).slice(2, 7); criadoAtual = agora; }
   return { id: pedidoAtual, criado: criadoAtual || agora, atualizado: agora, cliente: $('#cliente').value.trim(), titulo: titulo(), tituloManual,
-    campos, logos, prods, produtos: nomes, thumb: miniatura(est.logos[0].canvas) };
+    campos, logos, prods, produtos: nomes, thumb: miniatura(est.logos[0].canvas),
+    ...(window.TwistGerador.extrasRegistro ? window.TwistGerador.extrasRegistro() : {}) };   // ex.: shakeira de pedido único
 }
 async function salvarPedido(silencioso){
   if (!est.logos[0]){ if (!silencioso) $('#status').textContent = "Envie a logo 1 antes de salvar o pedido."; return; }
@@ -1536,6 +1537,7 @@ async function aplicarPedido(p){
     sincronizarProduto(chave);
   }
   pedidoAtual = p.id; criadoAtual = p.criado;
+  if (window.TwistGerador.aplicarExtras){ try { await window.TwistGerador.aplicarExtras(p); } catch(e){} }   // refaz a shakeira de pedido único
   atualizarSegs(); visibilidade(); resumoMedidas(); agendar();
   $('#status').textContent = `Pedido aberto: ${p.cliente || p.titulo}. As mudanças ficam no mesmo pedido ao salvar ou baixar o PDF.`;
 }

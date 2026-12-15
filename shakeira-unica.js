@@ -134,24 +134,45 @@
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !v.hidden) v.hidden = true; });
   bt.onclick = async () => { v.hidden = false; marcar(); lista(); msg(""); try { await camadas(); previa(); } catch (e) { msg("Não consegui abrir a foto da shakeira: " + e.message, true); } };
 
+  /* monta o produto "pedido único" com a lista de combinações */
+  const CHAVE = "tmpshakeira600unico";
+  let colocadas = [];
+  async function colocar(lista) {
+    await camadas();
+    const fotos = lista.map(compor), m = mascara(), bb = m.bb;
+    // área da logo: a mesma proporção da Nova Shakeira 600 do catálogo (8 × 12 cm)
+    const c1 = BASE.cores[0], rel = [(c1.area[0] - c1.foto[0]) / c1.foto[2], (c1.area[1] - c1.foto[1]) / c1.foto[3], c1.area[2] / c1.foto[2], c1.area[3] / c1.foto[3]];
+    const area = { x: bb.x + rel[0] * bb.w, y: bb.y + rel[1] * bb.h, w: rel[2] * bb.w, h: rel[3] * bb.h };
+    const r = await PN.montar({ chave: CHAVE, nome: "Shakeira 600 ml · pedido único", titulo: (BASE.titulo || "Shakeira 600 ml").toUpperCase(),
+      cm: BASE.area_cm, curvo: BASE.curvo, modo: "fotos", fotos, nomes: lista.map(rotulo), mascaras: fotos.map(() => m), area, temporario: true });
+    // a tinta da logo segue a cor do copo (escuro: logo branca; claro: logo preta)
+    r.prod.cores.forEach((c, i) => { const [R, Gc, B] = hex2(lista[i].cup); c.ink = 0.299 * R + 0.587 * Gc + 0.114 * B > 150 ? "#141414" : "#ffffff"; c.corpo = lista[i].cup; c.cap = lista[i].cap; });
+    G.adicionar(r.prod, r.imagens);
+    colocadas = lista.map(c => ({ ...c }));
+  }
   $("shkOk").onclick = async () => {
     const b = $("shkOk"); b.disabled = true; msg("Montando…");
     try {
-      await camadas();
-      const fotos = combos.map(compor), m = mascara(), bb = m.bb;
-      // área da logo: a mesma proporção da Nova Shakeira 600 do catálogo (8 × 12 cm)
-      const c1 = BASE.cores[0], rel = [(c1.area[0] - c1.foto[0]) / c1.foto[2], (c1.area[1] - c1.foto[1]) / c1.foto[3], c1.area[2] / c1.foto[2], c1.area[3] / c1.foto[3]];
-      const area = { x: bb.x + rel[0] * bb.w, y: bb.y + rel[1] * bb.h, w: rel[2] * bb.w, h: rel[3] * bb.h };
-      const r = await PN.montar({ chave: "tmpshakeira600unico", nome: "Shakeira 600 ml · pedido único", titulo: (BASE.titulo || "Shakeira 600 ml").toUpperCase(),
-        cm: BASE.area_cm, curvo: BASE.curvo, modo: "fotos", fotos, nomes: combos.map(rotulo), mascaras: fotos.map(() => m), area, temporario: true });
-      // a tinta da logo segue a cor do copo (escuro: logo branca; claro: logo preta)
-      r.prod.cores.forEach((c, i) => { const [R, Gc, B] = hex2(combos[i].cup); c.ink = 0.299 * R + 0.587 * Gc + 0.114 * B > 150 ? "#141414" : "#ffffff"; c.corpo = combos[i].cup; c.cap = combos[i].cap; });
-      G.adicionar(r.prod, r.imagens);
+      await colocar(combos);
       // pedido único substitui as cores normais da Nova Shakeira 600 neste layout
       const ori = G.est.prods.shakeira600n; if (ori && ori.ativo) { ori.ativo = false; G.sincronizarProduto("shakeira600n"); G.agendar(); }
       msg(`Pronto! ${combos.length} combinaç${combos.length > 1 ? "ões entraram" : "ão entrou"} no layout como "Shakeira 600 ml · pedido único" (a Nova Shakeira com as cores normais saiu do layout).`);
       setTimeout(() => { v.hidden = true; }, 1300);
     } catch (e) { msg("Não consegui montar: " + e.message, true); }
     b.disabled = !combos.length;
+  };
+
+  /* salvar e reabrir: o pedido salvo (Pedidos salvos e o PDF) guarda as combinações e os ajustes desse produto */
+  G.extrasRegistro = () => {
+    const st = G.est.prods[CHAVE]; if (!st || !G.CAT[CHAVE] || !colocadas.length) return {};
+    return { shkUnico: { combos: colocadas, st: { ...st, cores: [...st.cores], ink: { ...st.ink }, aj: st.aj.map(a => ({ ...a })), marm: { ...(st.marm || {}) }, extra: (st.extra || []).map(e => ({ ...e })) } } };
+  };
+  G.aplicarExtras = async p => {
+    const s = p && p.shkUnico;
+    if (!s || !s.combos || !s.combos.length) { if (G.CAT[CHAVE]) G.remover(CHAVE); colocadas = []; return; }
+    await colocar(s.combos);
+    combos.length = 0; s.combos.forEach(c => combos.push({ ...c }));
+    const st = G.est.prods[CHAVE];
+    if (st && s.st) { Object.assign(st, s.st, { cores: new Set(s.st.cores), ink: { ...s.st.ink }, aj: s.st.aj.map(a => ({ ...a })), marm: { ...(s.st.marm || {}) }, extra: (s.st.extra || []).map(e => ({ ...e })) }); G.sincronizarProduto(CHAVE); }
   };
 })();
