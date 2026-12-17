@@ -119,6 +119,10 @@
   .chip .ink{width:14px;height:14px;border-radius:3px;border:1px solid #0004;position:relative;overflow:hidden}
   .chip .ink input{position:absolute;inset:-6px;opacity:0;cursor:pointer}
   .chip .ink.custom{outline:2px solid var(--vm);outline-offset:1px}
+  .chip .inkT{display:none;width:16px;height:14px;border-radius:3px;border:1px solid #0004;position:relative;overflow:hidden;font:800 9px/14px Arial,sans-serif;text-align:center;color:#fff;text-shadow:0 0 2px #000}
+  body.temTexto .chip .inkT{display:inline-block}
+  .chip .inkT input{position:absolute;inset:-6px;opacity:0;cursor:pointer}
+  .chip .inkT.custom{outline:2px solid var(--vm);outline-offset:1px}
   .mini{font-size:11.5px;color:var(--vm);font-weight:600;cursor:pointer;background:none;border:0;padding:0;margin-right:12px}
   .grupo{font-size:11px;color:var(--mut);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
   .medidas{font-size:12px;margin:2px 0 6px;color:var(--vm);font-weight:600}
@@ -734,7 +738,8 @@ function logoNaArea(ctx, S, prod, item, lay, cm, area, k, off, curvo, artes, R){
   ax = off[0] + ax*k; ay = off[1] + ay*k; aw *= k; ah *= k;
   const Q = artes ? R : S;
   const base = tintaDe(prod, item), padrao = item.inkFix || est.prods[prod.chave].ink[item.id] || tintaPadrao(item);
-  let arte = faceCanvas(lay, cm, n => tintaArte(n, base, padrao), aw*Q, ah*Q);
+  const inkT = (est.prods[prod.chave].inkT || {})[item.id];   // cor do texto escolhida para esta garrafa
+  let arte = faceCanvas(lay, cm, n => n === 2 && inkT ? inkT : tintaArte(n, base, padrao), aw*Q, ah*Q);
   if (curvo) arte = curvar(arte, (item.corpo_w ? item.corpo_w*k : aw*1.08) * Q);
   const x = (ax + aw/2) - arte.width/2/Q, y = (ay + ah/2) - arte.height/2/Q;
   if (artes) artes.push({ c: arte, x, y, R });
@@ -1107,7 +1112,8 @@ function visibilidade(){
   b.style.setProperty('--ncol', 1 + (l2 ? 1 : 0) + (tx ? 1 : 0));
   document.querySelectorAll('.tab').forEach(t => t.style.display = (l2 || tx) ? "" : "grid");
   // logos 3 a 5: aparece o próximo quadro só quando o anterior tem logo (ou quando ele mesmo já tem)
-  document.querySelectorAll('[data-so]').forEach(el => el.hidden = !tem(+el.dataset.so));   // cor das logos 3 a 5: só aparece com a logo
+  document.querySelectorAll('[data-so]').forEach(el => el.hidden = !tem(+el.dataset.so));
+  document.body.classList.toggle('temTexto', tem(2));                                      // mostra o "T" (cor do texto) em cada cor   // cor das logos 3 a 5: só aparece com a logo
   let ant = l2; for (const n of EXTRAS){ const dz = $('#drop'+n); if (dz) dz.hidden = !(ant || tem(n)); ant = tem(n); }
   document.querySelectorAll('.usaLogos button').forEach(b => b.hidden = !tem(+b.dataset.u));
   // botões do ajuste: só os elementos que existem (logo 1 sempre)
@@ -1122,7 +1128,7 @@ function visibilidade(){
 function ajCompleto(st){ while (st.aj.length < 6) st.aj.push({ ori: "geral", tam: PADRAO_TAM[st.aj.length], pos: 50 }); }
 function stPadrao(prod){
   return { ativo:false, cores:new Set(prod.cores.map(c=>c.id)), ink:{}, aba:true, cor:"geral", corUnica:"#000000", logo2:"geral",
-    texto:"geral", coresLogo:{}, aj:[0,1,2,3,4,5].map(n => ({ori:"geral", tam:PADRAO_TAM[n], pos:50})), marm:{tampa:0, aba:0}, extra:[] };
+    texto:"geral", coresLogo:{}, inkT:{}, aj:[0,1,2,3,4,5].map(n => ({ori:"geral", tam:PADRAO_TAM[n], pos:50})), marm:{tampa:0, aba:0}, extra:[] };
 }
 const rotulo = (k, v) => k === "tam" ? v + "%" : v === 50 ? "centro" : v < 50 ? "↑ " + v : "↓ " + v;
 /* poe na tela o estado de um produto (usado ao abrir um pedido salvo) */
@@ -1202,8 +1208,18 @@ function montarProduto(chave, prod, primeiro){
         const mais = document.createElement('button'); mais.type = 'button'; mais.className = 'maisc'; mais.textContent = '+';
         mais.title = "Mesma garrafa com outra cor de logo (ex.: preta com logo amarela e preta com logo branca)";
         mais.addEventListener('click', e => { e.stopPropagation(); const base = st.ink[id] || tintaPadrao(it); st.extra.push({ id, ink: lum(base) < 128 ? "#ffffff" : "#141414" }); desenharExtras(); agendar(); });
-        ch.append(tp, document.createTextNode(it.n), ink, mais);
-        const pintar = () => { const v = st.ink[id] || tintaPadrao(it); ink.style.background = v; inp.value = v; ink.classList.toggle('custom', !!st.ink[id]); };
+        // cor do TEXTO nesta garrafa (aparece quando tem texto): ex.: garrafa preta com texto branco
+        const inkT = document.createElement('span'); inkT.className = 'inkT'; inkT.textContent = 'T';
+        inkT.title = "Cor do texto nesta peça (clique para trocar, duplo clique volta ao padrão)";
+        const inpT = document.createElement('input'); inpT.type = 'color'; inkT.appendChild(inpT);
+        ch.append(tp, document.createTextNode(it.n), ink, inkT, mais);
+        const pintar = () => {
+          const v = st.ink[id] || tintaPadrao(it); ink.style.background = v; inp.value = v; ink.classList.toggle('custom', !!st.ink[id]);
+          st.inkT = st.inkT || {}; const t = st.inkT[id] || v; inkT.style.background = t; inpT.value = t; inkT.classList.toggle('custom', !!st.inkT[id]);
+        };
+        inpT.addEventListener('click', e => e.stopPropagation());
+        inpT.addEventListener('input', () => { st.inkT = st.inkT || {}; st.inkT[id] = inpT.value; pintar(); agendar(); });
+        inkT.addEventListener('dblclick', e => { e.stopPropagation(); if (st.inkT) delete st.inkT[id]; pintar(); agendar(); });
         pintar(); ch._pintar = pintar;
         inp.addEventListener('click', e => e.stopPropagation());
         inp.addEventListener('input', () => { st.ink[id] = inp.value; pintar(); agendar(); });
@@ -1470,7 +1486,7 @@ async function montarRegistro(){
   const prods = {}, nomes = [];
   for (const [chave, st] of Object.entries(est.prods)){
     if (CAT[chave] && CAT[chave].temporario) continue;    // produto personalizado: vale so para este layout
-    prods[chave] = { ...st, cores: [...st.cores], ink: { ...st.ink }, aj: st.aj.map(a => ({ ...a })), marm: { ...st.marm }, extra: (st.extra || []).map(e => ({ ...e })) };
+    prods[chave] = { ...st, cores: [...st.cores], ink: { ...st.ink }, inkT: { ...(st.inkT || {}) }, aj: st.aj.map(a => ({ ...a })), marm: { ...st.marm }, extra: (st.extra || []).map(e => ({ ...e })) };
     if (st.ativo) nomes.push(CAT[chave].nome);
   }
   const campos = {}; CAMPOS.forEach(id => campos[id] = $('#'+id).value);
@@ -1533,7 +1549,7 @@ async function aplicarPedido(p){
   if (tituloManual) $('#titulo').value = p.titulo; else autoTitulo();       // sem titulo manual: sai com a data de hoje
   for (const [chave, prod] of Object.entries(CAT)){
     const sv = p.prods[chave] || (chave === 'shakeira600n' ? p.prods.shakeira600 : null), novo = stPadrao(prod);   // pedidos antigos da shakeira 600 abrem na nova
-    if (sv) Object.assign(novo, sv, { cores: new Set(sv.cores), ink: { ...sv.ink }, aj: sv.aj.map(a => ({ ...a })), marm: { ...sv.marm }, extra: (sv.extra || []).map(e => ({ ...e })) });
+    if (sv) Object.assign(novo, sv, { cores: new Set(sv.cores), ink: { ...sv.ink }, inkT: { ...(sv.inkT || {}) }, aj: sv.aj.map(a => ({ ...a })), marm: { ...sv.marm }, extra: (sv.extra || []).map(e => ({ ...e })) });
     Object.assign(est.prods[chave], novo);            // mesmo objeto: os controles do card continuam ligados a ele
     sincronizarProduto(chave);
   }
