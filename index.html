@@ -675,7 +675,8 @@ function layoutCm(prod, slots, cm, fixo){
 /* duas ou mais artes na mesma face: ficam juntas, uma depois da outra no sentido mais comprido da area,
    com um respiro pequeno entre elas. O conjunto sobe/desce pela altura da logo 1. */
 function empilhar(slots, cfg, cm){
-  const [W, H] = cm, vert = H > W, gap = Math.min(W, H) * 0.1;
+  // área em pé: empilha. Área quadrada (ou quase) com texto: o texto vai embaixo da logo, não do lado
+  const [W, H] = cm, vert = H > W || (slots.some(s => s.n === 2) && H >= W * 0.6), gap = Math.min(W, H) * 0.1;
   const it = slots.map((sl, j) => {
     const b = variante(sl.n, null, sl.giro), r = b.height / b.width, t = cfg[j].tam;
     let w, h;
