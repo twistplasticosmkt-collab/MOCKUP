@@ -203,8 +203,12 @@ header.tw p{margin:2px 0 0;color:#6b7180;font-size:14px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const COLORS=[["Laranja","#ff5f0f"],["Branco","#f4f4f2"],["Preto","#17191c"],["Azul","#1f4fbf"],["Azul claro","#2aa6e8"],["Cinza","#8a9099"],["Vermelho","#d3222a"],["Amarelo","#f6c915"],["Verde","#2e9e48"],["Verde limão","#9bd12a"],["Rosa","#ec4f9a"],["Roxo","#6b3fb8"],["Marrom","#6b4226"]];
-const state={cup:"#ff5f0f",lid:"#f4f4f2",cap:"#ff5f0f",fit:"stretch",mode:"wrap",w:9,y:50,rot:0,bg:"w",lbl:true};
+// cores da Shakeira 600 ml (2026): copo e tampa nessas cores; Branco, Verde bandeira, Azul celeste e Pink são só de tampa
+const SHK_COPO=[["Natural","#e7e6e3"],["Preto","#17191c"],["Laranja","#ff4d0a"],["Verde limão","#9be600"],["Azul","#1448d8"],["Rosa","#ff1f8f"],["Azul claro","#2fb0ec"],["Roxo","#6a2be0"],["Vermelho","#ff1430"],["Tiffany","#00d9b0"],["Amarelo","#ffec00"],["Rosa claro","#ffa0d2"]];
+const SHK_TAMPA=[["Preto","#17191c"],["Laranja","#ff4d0a"],["Verde","#5ad62c"],["Azul","#1448d8"],["Rosa","#ff1f8f"],["Azul claro","#2fb0ec"],["Roxo","#6a2be0"],["Vermelho","#ff1430"],["Tiffany","#24f0dc"],["Amarelo","#ffec00"],["Rosa claro","#ffa0d2"],["Branco","#f4f4f2"],["Verde bandeira","#00a84f"],["Azul celeste","#00a2ff"],["Pink","#ff2ab8"]];
+const COLORS=[...SHK_COPO,...SHK_TAMPA.filter(t=>!SHK_COPO.some(c=>c[1]===t[1]))];
+const PAL={cup:SHK_COPO,lid:SHK_TAMPA,cap:SHK_TAMPA};
+const state={cup:"#ff4d0a",lid:"#17191c",cap:"#17191c",fit:"stretch",mode:"wrap",w:9,y:50,rot:0,bg:"w",lbl:true};
 try{Object.assign(state,JSON.parse(localStorage.getItem("shk600v4")||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem("shk600v4",JSON.stringify(state))}catch(e){}};
 const nameOf=h=>(COLORS.find(c=>c[1].toLowerCase()===h.toLowerCase())||["Personalizada"])[0];
@@ -380,7 +384,7 @@ function syncColors(){
 }
 for(const k of["cup","lid","cap"]){
   const box=$("sw"+k[0].toUpperCase()+k.slice(1));
-  box.innerHTML=COLORS.map(([n,h])=>`<button type="button" data-c="${h}" title="${n}" aria-label="${n}" style="background:${h}"></button>`).join("")+`<input type="color" aria-label="Cor personalizada" title="Cor personalizada">`;
+  box.innerHTML=PAL[k].map(([n,h])=>`<button type="button" data-c="${h}" title="${n}" aria-label="${n}" style="background:${h}"></button>`).join("")+`<input type="color" aria-label="Cor personalizada" title="Cor personalizada">`;
   box.addEventListener("click",e=>{const b=e.target.closest("button");if(b){state[k]=b.dataset.c;syncColors();save();req();}});
   box.querySelector("input").addEventListener("input",e=>{state[k]=e.target.value;syncColors();save();req();});
 }

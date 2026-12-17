@@ -7,9 +7,14 @@
   const G = window.TwistGerador, PN = window.TwistProdutoNovo;
   if (!G || !PN || !G.CAT.shakeira600n) return;
   const BASE = G.CAT.shakeira600n, PW = 640, PH = 1462;
-  const CORES = [["Laranja", "#ff5f0f"], ["Branco", "#f4f4f2"], ["Preto", "#17191c"], ["Azul", "#1f4fbf"], ["Azul claro", "#2aa6e8"], ["Cinza", "#8a9099"], ["Vermelho", "#d3222a"], ["Amarelo", "#f6c915"], ["Verde", "#2e9e48"], ["Verde limão", "#9bd12a"], ["Rosa", "#ec4f9a"], ["Roxo", "#6b3fb8"], ["Marrom", "#6b4226"], ["Natural (cristal)", "#e9e9ea"]];
+  // cores da Shakeira 600 ml (2026): copo e tampa saem juntos nessas cores; Branco, Verde bandeira, Azul celeste e Pink são só de tampa
+  const COPO = [["Natural", "#e7e6e3"], ["Preto", "#17191c"], ["Laranja", "#ff4d0a"], ["Verde limão", "#9be600"], ["Azul", "#1448d8"], ["Rosa", "#ff1f8f"], ["Azul claro", "#2fb0ec"], ["Roxo", "#6a2be0"], ["Vermelho", "#ff1430"], ["Tiffany", "#00d9b0"], ["Amarelo", "#ffec00"], ["Rosa claro", "#ffa0d2"]];
+  const TAMPA = [["Preto", "#17191c"], ["Laranja", "#ff4d0a"], ["Verde", "#5ad62c"], ["Azul", "#1448d8"], ["Rosa", "#ff1f8f"], ["Azul claro", "#2fb0ec"], ["Roxo", "#6a2be0"], ["Vermelho", "#ff1430"], ["Tiffany", "#24f0dc"], ["Amarelo", "#ffec00"], ["Rosa claro", "#ffa0d2"], ["Branco", "#f4f4f2"], ["Verde bandeira", "#00a84f"], ["Azul celeste", "#00a2ff"], ["Pink", "#ff2ab8"]];
+  const CORES = [...COPO, ...TAMPA.filter(t => !COPO.some(c => c[1] === t[1]))];
+  const PAL = { cup: COPO, lid: TAMPA, cap: TAMPA };
   const PECAS = [["cup", "Copo"], ["lid", "Tampa"], ["cap", "Sobretampa"]];
-  const nomeCor = h => (CORES.find(c => c[1].toLowerCase() === h.toLowerCase()) || ["cor " + h.toUpperCase()])[0];
+  const nomeCor = h => h === "=" ? "igual à tampa" : (CORES.find(c => c[1].toLowerCase() === h.toLowerCase()) || ["cor " + h.toUpperCase()])[0];
+  const capDe = cb => cb.cap === "=" ? cb.lid : cb.cap;       // sobretampa "igual à tampa"
   const hex2 = h => { h = h.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); };
   // mesma tinta do Produto 360°: a camada é cinza; escuro = cor × sombra, claro = cor clareando para o branco (brilho)
   const tom = (T, s, o, k) => { if (s <= 1) { o[k] = T[0] * s; o[k + 1] = T[1] * s; o[k + 2] = T[2] * s; } else { const f = Math.min(1, (s - 1) * 1.6); o[k] = T[0] + (255 - T[0]) * f; o[k + 1] = T[1] + (255 - T[1]) * f; o[k + 2] = T[2] + (255 - T[2]) * f; } };
@@ -42,7 +47,7 @@
   function compor(cb) {
     const c = novo(), g = c.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, PW, PH);
-    g.drawImage(LAY.shadow, 0, 0); for (const [k] of PECAS) g.drawImage(pintar(k, cb[k]), 0, 0);
+    g.drawImage(LAY.shadow, 0, 0); for (const [k] of PECAS) g.drawImage(pintar(k, k === "cap" ? capDe(cb) : cb[k]), 0, 0);
     return c;
   }
   // máscara pelas camadas (não pela cor): funciona até com copo branco
@@ -77,6 +82,10 @@
   .shkBt{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
   .shkBt button{min-height:42px;padding:8px 16px;border-radius:10px;border:1px solid #d6d9df;background:#fff;font-weight:700;cursor:pointer}
   .shkBt .pri{background:#c8102e;border-color:#c8102e;color:#fff}.shkBt button:disabled{opacity:.5;cursor:default}
+  .shkTampa{margin:8px 0 2px;padding:8px;border:1px dashed #c8102e;border-radius:10px;background:#fff8f9;font-size:12.5px}
+  .shkTampa span{color:#777}.shkTampa small{display:block;margin-top:7px;font-weight:700;color:#555;font-size:11.5px}.shkTampa div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .shkTampa button{display:inline-flex;align-items:center;gap:6px;border:1px solid #d4d7de;background:#fff;border-radius:999px;padding:4px 10px;font:600 12.5px inherit;font-family:inherit;cursor:pointer}
+  .shkTampa button i{width:12px;height:12px;border-radius:50%;border:1px solid #0003}
   .shkMsg{font-size:13px;margin-top:8px}.shkMsg.mal{color:#b3141b}.shkMsg.ok{color:#167a3e}`;
   document.head.appendChild(css);
 
@@ -90,7 +99,7 @@
     <div class="shkPrev"><canvas id="shkCv" width="${PW}" height="${PH}" aria-label="Prévia da shakeira"></canvas></div>
     <div><h3 id="shkTit">Shakeira 600 ml · pedido único</h3>
       <p class="sub">Escolha a cor de cada peça, clique em <b>Adicionar esta combinação</b> (pode montar mais de uma) e depois em <b>Colocar no layout</b>. Sai como um produto só deste layout, com a página de cores e a de medidas.</p>
-      ${PECAS.map(([k, n]) => `<div class="shkPeca"><b>${n}</b><div class="shkPal" data-k="${k}">${CORES.map(([cn, h]) => `<button type="button" title="${cn}" data-h="${h}" style="background:${h}"></button>`).join("")}<input type="color" title="Outra cor" aria-label="Outra cor para ${n}"><span class="nm"></span></div></div>`).join("")}
+      ${PECAS.map(([k, n]) => `<div class="shkPeca"><b>${n}</b><div class="shkPal" data-k="${k}">${k === "cap" ? `<button type="button" title="Igual à tampa" data-h="=" style="background:conic-gradient(#ccc 0 25%,#fff 0 50%,#ccc 0 75%,#fff 0);font:700 9px Arial;color:#555">=</button>` : ""}${PAL[k].map(([cn, h]) => `<button type="button" title="${cn}" data-h="${h}" style="background:${h}"></button>`).join("")}<input type="color" title="Outra cor" aria-label="Outra cor para ${n}"><span class="nm"></span></div></div>`).join("")}
       <button type="button" class="shkU" id="shkAdd" style="margin-top:4px">＋ Adicionar esta combinação</button>
       <div class="shkLista" id="shkLista"></div>
       <div class="shkMsg" id="shkMsg"></div>
@@ -98,15 +107,15 @@
     </div></div>`;
   document.body.appendChild(v);
   const $ = id => v.querySelector("#" + id);
-  const atual = { cup: "#ff5f0f", lid: "#17191c", cap: "#ff5f0f" }, combos = [];
+  const atual = { cup: "#ff4d0a", lid: "#17191c", cap: "=" }, combos = [];
   const msg = (t, mal) => { $("shkMsg").textContent = t; $("shkMsg").className = "shkMsg" + (mal ? " mal" : t ? " ok" : ""); };
-  const rotulo = cb => `Copo ${nomeCor(cb.cup)} · tampa ${nomeCor(cb.lid)} · sobretampa ${nomeCor(cb.cap)}`;
+  const rotulo = cb => `Copo ${nomeCor(cb.cup)} · tampa ${nomeCor(cb.lid)}` + (cb.cap === "=" || capDe(cb) === cb.lid ? "" : ` · sobretampa ${nomeCor(cb.cap)}`);
 
   function marcar() {
     v.querySelectorAll(".shkPal").forEach(p => {
       const h = atual[p.dataset.k];
       p.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.h.toLowerCase() === h.toLowerCase()));
-      p.querySelector("input").value = h; p.querySelector(".nm").textContent = nomeCor(h);
+      p.querySelector("input").value = h === "=" ? atual.lid : h; p.querySelector(".nm").textContent = nomeCor(h);
     });
   }
   let tPrev = 0;
@@ -115,7 +124,7 @@
     tPrev = setTimeout(async () => { await camadas(); $("shkCv").getContext("2d").drawImage(compor(atual), 0, 0); }, 30);
   }
   function lista() {
-    $("shkLista").innerHTML = combos.map((cb, i) => `<div><i style="background:${cb.cup}"></i><i style="background:${cb.lid}"></i><i style="background:${cb.cap}"></i>${rotulo(cb)}<button type="button" data-x="${i}" aria-label="Tirar">✕</button></div>`).join("");
+    $("shkLista").innerHTML = combos.map((cb, i) => `<div><i style="background:${cb.cup}"></i><i style="background:${cb.lid}"></i><i style="background:${capDe(cb)}"></i>${rotulo(cb)}<button type="button" data-x="${i}" aria-label="Tirar">✕</button></div>`).join("");
     $("shkOk").disabled = !combos.length;
   }
   v.addEventListener("click", e => {
@@ -146,7 +155,14 @@
     const r = await PN.montar({ chave: CHAVE, nome: "Shakeira 600 ml · pedido único", titulo: (BASE.titulo || "Shakeira 600 ml").toUpperCase(),
       cm: BASE.area_cm, curvo: BASE.curvo, modo: "fotos", fotos, nomes: lista.map(rotulo), mascaras: fotos.map(() => m), area, temporario: true });
     // a tinta da logo segue a cor do copo (escuro: logo branca; claro: logo preta)
-    r.prod.cores.forEach((c, i) => { const [R, Gc, B] = hex2(lista[i].cup); c.ink = 0.299 * R + 0.587 * Gc + 0.114 * B > 150 ? "#141414" : "#ffffff"; c.corpo = lista[i].cup; c.cap = lista[i].cap; });
+    r.prod.cores.forEach((c, i) => { const [R, Gc, B] = hex2(lista[i].cup); c.ink = 0.299 * R + 0.587 * Gc + 0.114 * B > 150 ? "#141414" : "#ffffff"; c.corpo = lista[i].cup; c.cap = capDe(lista[i]); });
+    const ESP = new Set(COPO.filter(c => ["Amarelo", "Tiffany", "Roxo", "Vermelho", "Rosa claro"].includes(c[0])).map(c => c[1].toLowerCase()));
+    const p1 = r.prod.paginas[0], ids = r.prod.cores.map(c => c.id), esp = ids.filter((id, i) => ESP.has(String(lista[i].cup).toLowerCase())), nor = ids.filter(id => !esp.includes(id));
+    if (esp.length && nor.length) {
+      r.prod.paginas = [{ ...p1, titulo: "Cores", itens: nor, parcial: true }, { ...p1, n: 2, titulo: "Cores especiais (prazo maior)", itens: esp, parcial: true }];
+      r.prod.cores.forEach(c => { c.pagina = esp.includes(c.id) ? 2 : 1; });
+      r.imagens["p2_fundo.jpg"] = r.imagens["p1_fundo.jpg"];
+    }
     G.adicionar(r.prod, r.imagens);
     colocadas = lista.map(c => ({ ...c }));
   }
@@ -161,6 +177,27 @@
     } catch (e) { msg("Não consegui montar: " + e.message, true); }
     b.disabled = !combos.length;
   };
+
+  /* atalho dentro da Nova Shakeira 600: as cores marcadas com uma tampa que só existe como tampa */
+  const SO_TAMPA = TAMPA.filter(t => !COPO.some(c => c[0] === t[0])), DE_LINHA = TAMPA.filter(t => !SO_TAMPA.includes(t));
+  const botoes = l => l.map(([n, h]) => `<button type="button" data-h="${h}"><i style="background:${h}"></i>${n}</button>`).join("");
+  const linhaT = document.createElement("div"); linhaT.className = "shkTampa";
+  linhaT.innerHTML = `<b>Trocar a tampa</b> <span>(marque as cores do copo acima e clique na tampa)</span><small>Tampas das shakeiras</small><div>${botoes(DE_LINHA)}</div><small>Só tampa</small><div>${botoes(SO_TAMPA)}</div>`;
+  (card.querySelector(".lista") || card).insertAdjacentElement("afterend", linhaT);
+  linhaT.addEventListener("click", async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const st = G.est.prods.shakeira600n, sel = BASE.cores.filter(c => st.cores.has(c.id));
+    if (!sel.length) { G.status("Marque as cores do copo na Nova Shakeira 600 ml antes de trocar a tampa."); return; }
+    const novas = sel.map(c => ({ cup: c.corpo, lid: b.dataset.h, cap: "=" }));
+    for (const n of novas) if (!combos.some(c => c.cup === n.cup && c.lid === n.lid)) combos.push(n);
+    b.disabled = true; G.status("Montando as cores com a tampa " + nomeCor(b.dataset.h) + "…");
+    try {
+      await colocar(combos);
+      st.ativo = false; G.sincronizarProduto("shakeira600n"); G.agendar();
+      G.status(`Pronto: ${novas.length} cor${novas.length > 1 ? "es" : ""} com tampa ${nomeCor(b.dataset.h)} entraram em "Shakeira 600 ml · pedido único". Para outras combinações, use o botão de montar cor.`);
+    } catch (err) { G.status("Não consegui montar: " + err.message); }
+    b.disabled = false;
+  });
 
   /* salvar e reabrir: o pedido salvo (Pedidos salvos e o PDF) guarda as combinações e os ajustes desse produto */
   G.extrasRegistro = () => {
